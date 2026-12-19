@@ -95,6 +95,7 @@ export function drawHud(ctx, w, h, a, run, campaign, view, t) {
   text(ctx, `FUEL ${Math.round(a.fuel)}%`, w - 272, h - 28, 18, a.fuel < 22 ? PALETTE.bad : PALETTE.ink, 'left', 800);
   }
   // Warnings.
+  if (a.thermal && a.thermal.lift > 1.2) shadowText(ctx, `♨ THERMAL +${a.thermal.lift.toFixed(1)} m/s — FREE CLIMB`, w / 2, h * 0.24, 30, '#ffb347');
   if (a.stall) shadowText(ctx, '⚠ STALL — NOSE DOWN', w / 2, h * 0.24, 40, PALETTE.bad);
   else if (a.fuel < 18) shadowText(ctx, '⚠ LOW FUEL', w / 2, h * 0.24, 34, PALETTE.warn);
   else if (a.weather?.rain > 0.45) shadowText(ctx, `STORM FRONT — ${a.weather.front || 'SQUALL'}`, w / 2, h * 0.24, 30, '#bfe8ff');
@@ -106,7 +107,7 @@ export function drawGaugeCluster(ctx, x, y, a) {
   const r = 52, cy = y + 86;
   gauge(ctx, x + 72, cy, r, 'KT', String(speedKnots(a)), speedKnots(a) / 220);
   gauge(ctx, x + 196, cy, r, 'ALT FT', String(altitudeFt(a)), altitudeFt(a) / 4100, '#ffd166');
-  gauge(ctx, x + 320, cy, r, 'HDG', `${String(headingDeg(a)).padStart(3, '0')}°`, headingDeg(a) / 360, '#7be495');
+  gauge(ctx, x + 320, cy, r, 'HDG', `${String(headingDeg(a)).padStart(3, '0')}°`, (headingDeg(a) / 360 + 0.5) % 1, '#7be495');
   text(ctx, `V/S ${Math.round(a.vy * 197)} · RPM ${Math.round(600 + a.throttle * 1900)} · ${a.gearDown ? 'GEAR ▼' : 'GEAR ▲'}${a.flaps ? ' · FLAPS' : ''}`, x + 215, y + 164, 17, PALETTE.dim, 'center', 800);
 }
 export function drawCockpitPanel(ctx, w, h, a) {
@@ -118,7 +119,7 @@ export function drawCockpitPanel(ctx, w, h, a) {
   const gauges = [
     ['KT', String(speedKnots(a)), speedKnots(a) / 220, '#7bf1ff'],
     ['ALT', String(altitudeFt(a)), altitudeFt(a) / 4100, '#ffd166'],
-    ['HDG', `${String(headingDeg(a)).padStart(3, '0')}°`, headingDeg(a) / 360, '#7be495'],
+    ['HDG', `${String(headingDeg(a)).padStart(3, '0')}°`, (headingDeg(a) / 360 + 0.5) % 1, '#7be495'],
     ['V/S', String(Math.round(a.vy * 197)), clamp(0.5 + a.vy / 40, 0, 1), '#ffb347'],
     ['FUEL', `${Math.round(a.fuel)}%`, a.fuel / 100, a.fuel < 22 ? PALETTE.bad : '#7bf1ff'],
     ['RPM', String(Math.round(600 + a.throttle * 1900)), a.throttle, '#ff9d7a'],
@@ -133,11 +134,28 @@ export function drawMinimap(ctx, x, y, w, h, a, run) {
   const map = (wx, wz) => [x + w / 2 + wx / 38, y + h / 2 + 14 + wz / 38];
   ctx.fillStyle = '#0e3a56'; roundRect(ctx, x + 14, y + 36, w - 28, h - 50, 10); ctx.fill();
   ctx.save(); roundRect(ctx, x + 14, y + 36, w - 28, h - 50, 10); ctx.clip();
-  for (const isl of ISLANDS) {
+  ISLANDS.forEach((isl, ii) => {
     const [ix, iy] = map(isl.x, isl.z);
+    const rr = isl.r / 38;
     ctx.fillStyle = isl.volcano ? '#8a4a3a' : '#2c633e';
-    ctx.beginPath(); ctx.ellipse(ix, iy, isl.r / 38, isl.r / 38, 0, 0, Math.PI * 2); ctx.fill();
-    if (isl.volcano) { ctx.fillStyle = '#ff6a26'; ctx.beginPath(); ctx.arc(ix, iy, 5, 0, Math.PI * 2); ctx.fill(); }
+    ctx.strokeStyle = '#e8c98a'; ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (let k = 0; k <= 14; k++) {
+      const ang = (k / 14) * Math.PI * 2;
+      const wob = 0.72 + 0.28 * Math.abs(Math.sin(ang * 2.3 + ii * 1.7));
+      const px = ix + Math.cos(ang) * rr * wob, py = iy + Math.sin(ang) * rr * wob * 0.82;
+      k ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    if (isl.volcano) { ctx.fillStyle = '#ff6a26'; ctx.beginPath(); ctx.arc(ix, iy, 5, 0, Math.PI * 2); ctx.fill();
+      text(ctx, 'MT EMBER', ix, iy - rr * 0.62, 11, '#ffb347', 'center', 800); }
+  });
+  // Dashed mail route: plane -> active objective.
+  const act = run.objectives[run.objectiveIndex];
+  if (act) {
+    const [ax, ay] = map(a.x, a.z), [ox2, oy2] = map(act.x, act.z);
+    ctx.strokeStyle = 'rgba(123,241,255,0.8)'; ctx.lineWidth = 2; ctx.setLineDash([5, 5]);
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ox2, oy2); ctx.stroke(); ctx.setLineDash([]);
   }
   const [rx, ry] = map(0, 0);
   ctx.fillStyle = '#f4ead2'; ctx.fillRect(rx - 3, ry - 12, 6, 24);
@@ -153,6 +171,7 @@ export function drawMinimap(ctx, x, y, w, h, a, run) {
   ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(7, 8); ctx.lineTo(0, 4); ctx.lineTo(-7, 8); ctx.closePath(); ctx.fill();
   ctx.restore();
   ctx.restore();
+  text(ctx, 'RWY 09', rx - 14, ry + 4, 11, '#f4ead2', 'right', 800);
   text(ctx, terrainHeight(a.x, a.z) > 1.5 ? 'OVER LAND' : 'OVER SEA', x + w - 24, y + h - 16, 14, PALETTE.dim, 'right', 800);
 }
 
@@ -219,33 +238,47 @@ export function drawResults(ctx, w, h, run, campaign) {
     const sx = 640 + (i - 1) * 92;
     ctx.font = '800 72px Georgia, serif'; ctx.textAlign = 'center';
     ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(8,12,26,0.9)';
-    ctx.strokeText('★', sx, y + 176);
+    ctx.strokeText('★', sx, y + 190);
     ctx.fillStyle = i < stars ? '#ffd166' : 'rgba(159,180,196,0.35)';
-    ctx.fillText('★', sx, y + 176);
+    ctx.fillText('★', sx, y + 190);
   }
   text(ctx, run.done ? 'Mail delivered before the ash closed the runway.' : 'The mail did not get through this time.',
-    640, y + 210, 21, '#dffaff', 'center');
-  // Big mail sack with wings flanking the stars: the cargo is the hero.
+    640, y + 250, 22, '#dffaff', 'center');
+  // Hero visual INSIDE the panel: the seaplane head-on with a mail sack
+  // under each wing — nothing crosses the panel border.
+  ctx.save(); ctx.translate(640, y + 168);
   for (const side of [-1, 1]) {
-    const bx = 640 + side * 330, by = y + 150;
-    ctx.save(); ctx.translate(bx, by); ctx.rotate(side * 0.12);
-    ctx.fillStyle = '#17808f';
-    ctx.beginPath(); ctx.moveTo(side * 18, -6); ctx.lineTo(side * 118, -42); ctx.lineTo(side * 104, 2); ctx.lineTo(side * 20, 22); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ff7a33'; ctx.beginPath(); ctx.arc(side * 112, -34, 10, 0, Math.PI * 2); ctx.fill();
-    const sack = ctx.createLinearGradient(-52, 0, 52, 0);
-    sack.addColorStop(0, '#a86a33'); sack.addColorStop(0.5, '#d99a4e'); sack.addColorStop(1, '#8a5426');
+    const bx = side * 252;
+    ctx.save(); ctx.translate(bx, 6); ctx.rotate(side * 0.08);
+    const sack = ctx.createLinearGradient(-44, 0, 44, 0);
+    sack.addColorStop(0, '#a86a33'); sack.addColorStop(0.5, '#e0a458'); sack.addColorStop(1, '#8a5426');
     ctx.fillStyle = sack;
-    ctx.beginPath(); ctx.ellipse(0, 18, 54, 62, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#6e421c'; ctx.lineWidth = 4; ctx.stroke();
-    ctx.fillStyle = '#8a5426'; ctx.fillRect(-30, -52, 60, 20);
-    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.moveTo(-30, -32); ctx.lineTo(30, -32); ctx.stroke();
-    ctx.fillStyle = '#f4ead2'; ctx.fillRect(-34, -6, 68, 44);
-    ctx.strokeStyle = '#c6531f'; ctx.lineWidth = 3; ctx.strokeRect(-34, -6, 68, 44);
-    ctx.beginPath(); ctx.moveTo(-34, -6); ctx.lineTo(0, 20); ctx.lineTo(34, -6); ctx.stroke();
-    ctx.fillStyle = '#c6531f'; ctx.beginPath(); ctx.arc(24, 28, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, 10, 46, 54, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#6e421c'; ctx.lineWidth = 3.6; ctx.stroke();
+    ctx.fillStyle = '#8a5426'; ctx.fillRect(-25, -50, 50, 17);
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(-25, -33); ctx.lineTo(25, -33); ctx.stroke();
+    ctx.fillStyle = '#f4ead2'; ctx.fillRect(-29, -8, 58, 38);
+    ctx.strokeStyle = '#c6531f'; ctx.lineWidth = 2.6; ctx.strokeRect(-29, -8, 58, 38);
+    ctx.beginPath(); ctx.moveTo(-29, -8); ctx.lineTo(0, 14); ctx.lineTo(29, -8); ctx.stroke();
+    ctx.fillStyle = '#c6531f'; ctx.beginPath(); ctx.arc(20, 21, 8, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
+  // Wing behind the stars, tips stopping well inside the panel.
+  const wingG = ctx.createLinearGradient(-300, 0, 300, 0);
+  wingG.addColorStop(0, '#ff7a33'); wingG.addColorStop(0.18, '#17808f');
+  wingG.addColorStop(0.5, '#1d9db0'); wingG.addColorStop(0.82, '#17808f'); wingG.addColorStop(1, '#ff7a33');
+  ctx.fillStyle = wingG;
+  ctx.beginPath();
+  ctx.moveTo(-298, -34); ctx.lineTo(-40, -52); ctx.lineTo(40, -52); ctx.lineTo(298, -34);
+  ctx.lineTo(284, -12); ctx.lineTo(38, -26); ctx.lineTo(-38, -26); ctx.lineTo(-284, -12);
+  ctx.closePath(); ctx.fill();
+  for (const [nx, nc] of [[-298, '#ff5d5d'], [298, '#7be495']]) {
+    ctx.fillStyle = nc; ctx.shadowColor = nc; ctx.shadowBlur = 14;
+    ctx.beginPath(); ctx.arc(nx, -26, 7, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.shadowBlur = 0;
+  ctx.restore();
   const elapsed = r.elapsed ?? Math.floor(run.elapsed);
   const par = r.par ?? run.ghostPar;
   const delta = par - elapsed;
@@ -253,20 +286,18 @@ export function drawResults(ctx, w, h, run, campaign) {
     ? `${r.cargoDelivered} delivered · ${r.cargoAccuracy}% avg${r.missedDrops ? ` · ${r.missedDrops} missed` : ' · no misses'}`
     : '—';
   const rows = [
-    ['Score', String(r.score ?? run.score)],
+    ['Score · best combo', `${r.score ?? run.score}  ·  combo x${r.bestCombo ?? Math.max(1, run.bestCombo)}`],
     ['Time vs ghost par', `${elapsed}s / par ${par}s · ${delta >= 0 ? `${delta}s under` : `${-delta}s over`}`],
     ['Cargo', cargo],
-    ['Fuel bonus', r.fuelBonus ? `+${r.fuelBonus}  (${r.fuelLeft}% left in tank)` : '—'],
-    ['Best combo', `x${r.bestCombo ?? Math.max(1, run.bestCombo)}`],
-    ['Landing', run.landing ? `${run.landing.grade} (+${200 + run.landing.score})` : '—'],
-    ['Mail scrip', run.scripEarned ? `+${run.scripEarned}  ·  balance ${campaign.scrip}` : `balance ${campaign.scrip}`],
+    ['Fuel bonus · mail scrip', `${r.fuelBonus ? `+${r.fuelBonus} (${r.fuelLeft}% left)` : '—'}  ·  ${run.scripEarned ? `+${run.scripEarned} scrip` : ''} balance ${campaign.scrip}`],
+    ['Landing', run.landing ? `${run.landing.grade} (+${200 + run.landing.score})` : '—  (drop sortie, no landing)'],
     ['New feats', (r.newFeats?.length ? r.newFeats.join(' · ') : 'none') + `  (${campaign.feats.length}/24)`],
   ];
   rows.forEach((row, i) => {
-    const ry = y + 258 + i * 42;
-    if (i % 2 === 0) { ctx.fillStyle = 'rgba(255,255,255,0.045)'; roundRect(ctx, x + 44, ry - 27, pw - 88, 38, 8); ctx.fill(); }
-    text(ctx, row[0], x + 64, ry, 21, PALETTE.dim);
-    text(ctx, row[1], x + pw - 64, ry, 21, '#ffffff', 'right', 800);
+    const ry = y + 288 + i * 46;
+    if (i % 2 === 0) { ctx.fillStyle = 'rgba(255,255,255,0.045)'; roundRect(ctx, x + 44, ry - 32, pw - 88, 46, 8); ctx.fill(); }
+    text(ctx, row[0], x + 64, ry, 23, PALETTE.dim);
+    text(ctx, row[1], x + pw - 64, ry, 23, '#ffffff', 'right', 800);
   });
   // Action buttons: continue / upgrade / chart.
   const buttons = [['ENTER', '▶ NEXT SORTIE'], ['B', '⬆ UPGRADE REFITS'], ['C', 'CAMPAIGN CHART']];
@@ -284,14 +315,16 @@ export const drawDebrief = drawResults;
 // Campaign chart: named archipelago, 9 sortie markers with lock/done/stars,
 // storm fronts, plus the hangar ledger (12 refits) and feats. Key C.
 const SORTIE_MARKERS = [
-  [0, 400], [-2600, -1200], [900, -2600], [-1750, 650], [-1800, 2200],
+  [0, 400], [-2600, -1200], [900, -2600], [-2450, 820], [-1800, 2520],
   [2800, -600], [-600, -3800], [3600, -3000], [1850, -1400],
 ];
 // Per-sortie label offsets so names/best scores never sit on a neighbour.
+// [labelDx, labelDy] per sortie — hand-placed so no two labels collide.
 const MARKER_LABEL = [
-  [0, -38, 0, 44], [0, -38, 0, 44], [-86, -30, 78, 6], [0, -38, 0, 44], [0, -38, 0, 44],
-  [0, 50, 0, 44], [0, -38, 46, 28], [0, -38, 0, 44], [64, -26, 0, 44],
+  [96, -40], [0, -56], [-88, 60], [-72, 62], [122, 16],
+  [0, 68], [0, -56], [-30, -56], [74, -42],
 ];
+const MAP_SHORT = { 'First Light Mail': 'First Light', 'Squall Line Rescue': 'Squall Rescue' };
 export function drawCampaignMap(ctx, w, h, campaign, selected) {
   ctx.fillStyle = 'rgba(8,12,26,0.6)'; ctx.fillRect(0, 0, w, h);
   const k = Math.min(w / 1280, h / 800);
@@ -316,8 +349,8 @@ export function drawCampaignMap(ctx, w, h, campaign, selected) {
   }
   // Islands, named.
   for (const isl of ISLANDS) {
-    const ix = mapX(isl.x), iy = mapY(isl.z), ir = isl.r / 9100 * sea.w * 0.8;
-    ctx.fillStyle = isl.volcano ? 'rgba(138,74,58,0.82)' : 'rgba(44,99,62,0.72)';
+    const ix = mapX(isl.x), iy = mapY(isl.z), ir = isl.r / 9100 * sea.w * 0.54;
+    ctx.fillStyle = isl.volcano ? 'rgba(138,74,58,0.66)' : 'rgba(44,99,62,0.55)';
     ctx.strokeStyle = '#e8c98a'; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.ellipse(ix, iy, ir, ir * 0.82, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     if (isl.volcano) {
@@ -333,7 +366,6 @@ export function drawCampaignMap(ctx, w, h, campaign, selected) {
   }
   // Runway tick on Ember Cay.
   ctx.fillStyle = '#f4ead2'; ctx.fillRect(mapX(0) - 3, mapY(0) - 16, 6, 32);
-  text(ctx, 'RWY 09', mapX(0) + 34, mapY(0) + 7, 20, '#f4ead2', 'left', 800);
   // Mail route through the sorties, in order.
   ctx.strokeStyle = 'rgba(255,209,102,0.75)'; ctx.lineWidth = 2.5; ctx.setLineDash([3, 8]);
   ctx.beginPath();
@@ -346,15 +378,20 @@ export function drawCampaignMap(ctx, w, h, campaign, selected) {
     const locked = sortie.id > campaign.unlocked;
     const done = Boolean(campaign.best[sortie.id]);
     const sel = sortie.id === selected;
-    if (sel) { ctx.strokeStyle = '#7bf1ff'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(px, py, 42, 0, Math.PI * 2); ctx.stroke(); }
+    if (sel) { ctx.strokeStyle = '#7bf1ff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(px, py, 47, 0, Math.PI * 2); ctx.stroke(); }
     ctx.fillStyle = locked ? '#3a4656' : done ? '#2e7d4f' : '#c6531f';
-    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.arc(px, py, 34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    text(ctx, locked ? '🔒' : done ? '✓' : String(sortie.id), px, py + 11, locked ? 24 : 32, '#ffffff', 'center', 800);
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(px, py, 38, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // Number always big; state is a corner badge, never a replacement glyph.
+    text(ctx, String(sortie.id), px, py + (campaign.stars?.[sortie.id] ? 6 : 13), 36, '#ffffff', 'center', 800);
+    ctx.fillStyle = locked ? '#22304a' : done ? '#ffd166' : '#7bf1ff';
+    ctx.beginPath(); ctx.arc(px + 30, py - 30, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#0c1424'; ctx.lineWidth = 2; ctx.stroke();
+    text(ctx, locked ? '🔒' : done ? '✓' : '▶', px + 30, py - 23, 15, locked ? '#ffffff' : '#0c1424', 'center', 800);
     const stars = campaign.stars?.[sortie.id] || 0;
-    const [lx, ly, bx, by] = MARKER_LABEL[i];
-    const label = `${sortie.id}. ${sortie.name}${stars ? ' ' + '★'.repeat(stars) : ''}`;
-    shadowText(ctx, label, px + lx, py + ly - 14, 21, locked ? '#8fa3b5' : '#ffe6a8');
+    const [lx, ly] = MARKER_LABEL[i];
+    shadowText(ctx, `${sortie.id}. ${MAP_SHORT[sortie.name] || sortie.name}`, px + lx, py + ly, 22, locked ? '#8fa3b5' : '#ffe6a8');
+    if (stars) text(ctx, '★'.repeat(stars), px, py + 30, 16, '#ffd166', 'center', 800);
 
   });
   // Storm-front legend chip in open sea, bottom-left of the chart.
@@ -368,8 +405,13 @@ export function drawCampaignMap(ctx, w, h, campaign, selected) {
   text(ctx, 'HANGAR & FEATS', hx + hw / 2, hy + 40, 25, '#ffd166', 'center', 800);
   text(ctx, `Scrip ${campaign.scrip} · Refits ${campaign.refits.length}/12 · Feats ${campaign.feats.length}/24`,
     hx + hw / 2, hy + 70, 18, '#dffaff', 'center', 800);
+  for (const [bi, frac, bl] of [[0, campaign.refits.length / 12, 'REFITS'], [1, campaign.feats.length / 24, 'FEATS']]) {
+    const bx2 = hx + 26 + bi * 182, bw2 = 164;
+    ctx.fillStyle = '#0c1424'; roundRect(ctx, bx2, hy + 82, bw2, 13, 6); ctx.fill();
+    ctx.fillStyle = bi ? '#ffd166' : '#7be495'; roundRect(ctx, bx2, hy + 82, bw2 * frac, 13, 6); ctx.fill();
+  }
   REFITS.forEach((r, i) => {
-    const ry = hy + 104 + i * 34;
+    const ry = hy + 128 + i * 32;
     const owned = campaign.refits.includes(r.id);
     text(ctx, `${owned ? '✓' : '·'} ${r.name}`, hx + 26, ry, 21, owned ? '#7be495' : PALETTE.ink);
     text(ctx, owned ? 'FITTED' : `${r.cost}`, hx + hw - 26, ry, 20, owned ? '#7be495' : '#ffd166', 'right', 800);
@@ -386,7 +428,28 @@ export function drawCampaignMap(ctx, w, h, campaign, selected) {
 
 // Cover poster: big outlined title + one-line hook over a bottom scrim,
 // clear of the aircraft and ring. Used by the staged cover shot.
-export function drawPoster(ctx, w, h) {
+export function drawPoster(ctx, w, h, a = null, run = null) {
+  // Live flight chips on the cover: ALT / SPD / HDG + ring combo, readable
+  // at thumbnail size — the cover is a climax frame, not a static poster.
+  if (a && run) {
+    const chips = [
+      [`ALT ${altitudeFt(a)} FT`, '#7bf1ff'], [`SPD ${speedKnots(a)} KT`, '#7bf1ff'],
+      [`HDG ${String(headingDeg(a)).padStart(3, '0')}°`, '#ffd166'],
+      [`RING ${Math.min(run.objectiveIndex + 1, run.objectives.length)}/${run.objectives.length} · COMBO x${Math.max(1, run.combo)}`, '#ffb347'],
+    ];
+    let cx = 18;
+    for (const [label, color] of chips) {
+      ctx.font = '800 24px Georgia, serif';
+      const cw = ctx.measureText(label).width + 34;
+      panel(ctx, cx, 16, cw, 46, 0.82);
+      text(ctx, label, cx + cw / 2, 47, 24, color, 'center', 800);
+      cx += cw + 12;
+    }
+    ctx.font = '800 23px Georgia, serif';
+    const sw = ctx.measureText('SORTIE 9/9 · EMBER CROWN').width + 36;
+    panel(ctx, w - 18 - sw, 16, sw, 46, 0.82);
+    text(ctx, 'SORTIE 9/9 · EMBER CROWN', w - 18 - sw / 2, 47, 23, '#ffe6a8', 'center', 800);
+  }
   const scrim = ctx.createLinearGradient(0, h * 0.62, 0, h);
   scrim.addColorStop(0, 'rgba(8,12,26,0)');
   scrim.addColorStop(0.45, 'rgba(8,12,26,0.55)');

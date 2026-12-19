@@ -1,7 +1,7 @@
 // Renderer: faceted heightfield archipelago at blue hour, lit props,
 // glowing rings, runway lights, detailed seaplane, cockpit frame.
 // Canvas 2D painter's algorithm; no assets, no network.
-import { terrainHeight, surfaceColor, ISLANDS } from './world.js';
+import { terrainHeight, surfaceColor, ISLANDS, THERMALS } from './world.js';
 import { project } from './projection.js';
 import { PALETTE, WORLD } from './config.js';
 import { clamp, fbm } from './random.js';
@@ -256,7 +256,7 @@ function drawProp(ctx, p, pr, t) {
   ctx.restore();
 }
 
-export function drawObjectives(ctx, cam, run, t) {
+export function drawObjectives(ctx, cam, run, t, hideLabels = false) {
   run.objectives.forEach((obj, i) => {
     const p = project(cam, obj.x, obj.y, obj.z);
     if (!p) return;
@@ -274,7 +274,7 @@ export function drawObjectives(ctx, cam, run, t) {
         ctx.fillStyle = active ? '#dffaff' : '#ffe6a8';
         ctx.beginPath(); ctx.arc(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, clamp(r * 0.055, 2, 8), 0, Math.PI * 2); ctx.fill();
       }
-      label(ctx, p.x, p.y - r - 14, obj.label, active);
+      if (!hideLabels) label(ctx, p.x, p.y - r - 14, obj.label, active);
     } else {
       const r = clamp(p.scale * 120, 16, 200);
       ctx.strokeStyle = active ? '#7bf1ff' : 'rgba(255,209,102,0.8)';
@@ -284,7 +284,7 @@ export function drawObjectives(ctx, cam, run, t) {
       ctx.fillStyle = '#ffd166';
       ctx.beginPath(); ctx.moveTo(p.x, p.y - r * 0.9 - Math.sin(t * 4) * 6);
       ctx.lineTo(p.x - 13, p.y - r * 0.9 - 26); ctx.lineTo(p.x + 13, p.y - r * 0.9 - 26); ctx.closePath(); ctx.fill();
-      label(ctx, p.x, p.y - r - 34, obj.label, active);
+      if (!hideLabels) label(ctx, p.x, p.y - r - 34, obj.label, active);
     }
   });
   for (const drop of run.drops || []) {
@@ -294,6 +294,23 @@ export function drawObjectives(ctx, cam, run, t) {
     const s = clamp(p.scale * 26, 4, 30);
     ctx.fillRect(p.x - s / 2, p.y - s / 2, s, s);
     ctx.strokeStyle = '#ffe6a8'; ctx.beginPath(); ctx.arc(p.x, p.y - s, s * 0.9, Math.PI, 0); ctx.stroke();
+  }
+}
+// Thermal columns: rising ember spiral rings the pilot can hunt for lift.
+export function drawThermals(ctx, cam, t, hideLabels = false) {
+  for (const th of THERMALS) {
+    const base = project(cam, th.x, terrainHeight(th.x, th.z) + 30, th.z);
+    if (!base || base.depth > 3400) continue;
+    for (let i = 0; i < 5; i++) {
+      const k = ((t * 0.14 + i / 5) % 1);
+      const p = project(cam, th.x, terrainHeight(th.x, th.z) + 40 + k * 620, th.z);
+      if (!p) continue;
+      const r = clamp(p.scale * th.r * (0.35 + k * 0.5), 6, 300);
+      ctx.strokeStyle = `rgba(255,${170 + k * 60 | 0},80,${0.26 * (1 - k)})`;
+      ctx.lineWidth = clamp(r * 0.05, 1.6, 6);
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, r, r * 0.3, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (!hideLabels && base.depth < 2200) label(ctx, base.x, base.y - clamp(base.scale * 340, 30, 190), '♨ THERMAL', false);
   }
 }
 function label(ctx, x, y, text, active) {
@@ -368,6 +385,38 @@ export function drawPlane(ctx, w, h, a, t, big = false) {
     ctx.beginPath(); ctx.arc(x, -2 + (x < 0 ? -a.roll * 26 : a.roll * 26), 8, 0, Math.PI * 2); ctx.fill();
   }
   ctx.shadowBlur = 0;
+  // Juice: wingtip contrails + exhaust shimmer at speed, mail sack strapped
+  // aft, panel lines and registration so the airframe reads as THIS plane.
+  if (a.speed > 62) {
+    for (const side of [-1, 1]) {
+      const grad = ctx.createLinearGradient(side * 338, 0, side * 338, 190);
+      grad.addColorStop(0, 'rgba(255,180,110,0.55)'); grad.addColorStop(1, 'rgba(255,140,70,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(side * 330, 2 + side * a.roll * 26);
+      ctx.quadraticCurveTo(side * 356, 90, side * 300, 196);
+      ctx.quadraticCurveTo(side * 322, 96, side * 318, 16 + side * a.roll * 26);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+  ctx.strokeStyle = 'rgba(8,40,50,0.5)'; ctx.lineWidth = 2;
+  for (const px of [-210, -120, 120, 210]) {
+    ctx.beginPath(); ctx.moveTo(px, -22 + Math.abs(px) * 0.04); ctx.lineTo(px, 14 + Math.abs(px) * 0.03); ctx.stroke();
+  }
+  ctx.font = '800 21px Georgia, serif'; ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(244,234,210,0.92)';
+  ctx.fillText('EMBER-9', -196, 6); ctx.fillText('MAIL', 196, 6);
+  // Mail sack lashed behind the canopy, envelope flap visible.
+  ctx.save(); ctx.translate(38, 74); ctx.rotate(0.1);
+  const sackG = ctx.createLinearGradient(-26, 0, 26, 0);
+  sackG.addColorStop(0, '#a86a33'); sackG.addColorStop(0.5, '#e0a458'); sackG.addColorStop(1, '#8a5426');
+  ctx.fillStyle = sackG;
+  ctx.beginPath(); ctx.ellipse(0, 0, 27, 32, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#6e421c'; ctx.lineWidth = 2.6; ctx.stroke();
+  ctx.fillStyle = '#f4ead2'; ctx.fillRect(-17, -12, 34, 22);
+  ctx.strokeStyle = '#c6531f'; ctx.lineWidth = 2; ctx.strokeRect(-17, -12, 34, 22);
+  ctx.beginPath(); ctx.moveTo(-17, -12); ctx.lineTo(0, 2); ctx.lineTo(17, -12); ctx.stroke();
+  ctx.restore();
   ctx.restore();
 }
 

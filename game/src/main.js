@@ -5,7 +5,7 @@ import { buildProps, weatherAt, stageObjectives } from './world.js';
 import { newAircraft, stepAircraft, baseStats } from './aircraft.js';
 import { loadCampaign, saveCampaign, statsFromRefits, buyRefit, startSortie, stepMission } from './missions.js';
 import { makeCamera } from './projection.js';
-import { drawSky, drawTerrain, drawProps, drawObjectives, drawPlane, drawCockpitFrame } from './render.js';
+import { drawSky, drawTerrain, drawProps, drawObjectives, drawThermals, drawPlane, drawCockpitFrame } from './render.js';
 import { drawHud, drawCockpitPanel, drawTitle, drawRefits, drawResults, drawCampaignMap, drawPoster } from './hud.js';
 import { Effects } from './effects.js';
 import { GameAudio } from './audio.js';
@@ -170,7 +170,7 @@ function draw() {
   drawSky(ctx, w, h, cam, t, storm);
   drawTerrain(ctx, cam, plane, t);
   drawProps(ctx, cam, props, plane, t);
-  if (state !== 'title' && !poster) drawObjectives(ctx, cam, run, t);
+  if (state !== 'title') { drawThermals(ctx, cam, t, poster); drawObjectives(ctx, cam, run, t, poster); }
   if (view === 'chase') drawPlane(ctx, w, h, plane, t, poster);
   else { drawCockpitFrame(ctx, w, h, plane, t); }
   effects.draw(ctx, w, h, state === 'flying' ? storm : 0, t);
@@ -178,7 +178,7 @@ function draw() {
   else if (state === 'refits') drawRefits(ctx, w, h, campaign, refitCursor);
   else if (state === 'map') drawCampaignMap(ctx, w, h, campaign, selected);
   else if (state === 'debrief') drawResults(ctx, w, h, run, campaign);
-  else if (poster) drawPoster(ctx, w, h);
+  else if (poster) drawPoster(ctx, w, h, plane, run);
   else {
     drawHud(ctx, w, h, plane, run, campaign, view, t);
     if (view === 'cockpit') drawCockpitPanel(ctx, w, h, plane);

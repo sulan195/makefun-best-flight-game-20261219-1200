@@ -1,7 +1,7 @@
 // Flight model: throttle/energy, stall, wind + turbulence, fuel burn,
 // per-surface damage (wing/engine/gear/hull) and graded landings.
 import { clamp, angleWrap } from './random.js';
-import { terrainHeight, weatherAt } from './world.js';
+import { terrainHeight, weatherAt, thermalAt } from './world.js';
 
 export function baseStats() {
   return {
@@ -46,7 +46,10 @@ export function stepAircraft(a, input, dt, t, stats, sortieWind) {
   const sink = a.flaps ? -1.2 : -3.4;
   // Turbulence is a real force, halved by the brass gyro refit.
   a.gust = Math.sin(t * 2.7 + a.x * 0.01) * wx.turb * 7 * stats.turbResist;
-  a.vy += ((lift + sink + a.gust) - a.vy) * Math.min(1, dt * 1.8);
+  // Thermal columns: huntable free lift, strongest over the caldera.
+  a.thermal = a.onGround ? null : thermalAt(a.x, a.z, a.y);
+  const thermalLift = a.thermal ? a.thermal.lift : 0;
+  a.vy += ((lift + sink + a.gust + thermalLift) - a.vy) * Math.min(1, dt * 1.8);
 
   const fx = Math.sin(a.heading), fz = -Math.cos(a.heading);
   a.x += (fx * a.speed + wx.windX) * dt;

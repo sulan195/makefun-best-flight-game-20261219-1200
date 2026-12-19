@@ -2,7 +2,7 @@
 // whole sorties through the real physics/mission code. Run: node tests/test.mjs
 import assert from 'node:assert';
 import { SORTIES, REFITS, FEATS, STORM_FRONTS } from '../game/src/config.js';
-import { terrainHeight, weatherAt, stageObjectives, buildProps } from '../game/src/world.js';
+import { terrainHeight, weatherAt, stageObjectives, buildProps, thermalAt, THERMALS } from '../game/src/world.js';
 import { newAircraft, stepAircraft, baseStats, gradeLanding } from '../game/src/aircraft.js';
 import { newCampaign, startSortie, stepMission, buyRefit, statsFromRefits, dropGate, climbGate, currentObjective } from '../game/src/missions.js';
 import { autopilotInput, autopilotWantsDrop } from '../game/src/autopilot.js';
@@ -29,6 +29,20 @@ check('storm fronts push wind and rain', () => {
   const storm = weatherAt(3200, -2400, 0, 4);
   assert.ok(storm.windSpeed > calm.windSpeed + 8);
   assert.ok(storm.rain > 0.4 && storm.turb > 0.5);
+});
+check('thermals give real huntable lift', () => {
+  assert.equal(THERMALS.length, 5);
+  const core = thermalAt(900, -2600, 600);
+  assert.ok(core && core.lift > 4, 'caldera core lifts');
+  assert.equal(thermalAt(0, 1500, 300), null, 'no lift over the lagoon start');
+  const stats = baseStats();
+  const inT = newAircraft(stats); inT.x = 900; inT.z = -2600; inT.y = 700; inT.speed = 60; inT.throttle = 0.3;
+  const outT = newAircraft(stats); outT.x = 0; outT.z = 1500; outT.y = 700; outT.speed = 60; outT.throttle = 0.3;
+  for (let i = 0; i < 240; i++) {
+    stepAircraft(inT, { pitch: 0, roll: 0, throttle: 0 }, 1 / 60, i / 60, stats, 4);
+    stepAircraft(outT, { pitch: 0, roll: 0, throttle: 0 }, 1 / 60, i / 60, stats, 4);
+  }
+  assert.ok(inT.y > outT.y + 8, `thermal climbs free (${Math.round(inT.y)} vs ${Math.round(outT.y)})`);
 });
 check('refits change physics and cost scrip', () => {
   const c = newCampaign(); c.scrip = 1000;

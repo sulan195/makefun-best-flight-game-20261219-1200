@@ -6,7 +6,7 @@
 export const SHOTS = {
   cover: {
     sortie: 9, stage: 0, objective: 2, view: 'chase', poster: true,
-    plane: { x: 610, y: 560, z: -1980, heading: 0.53, pitch: 0.1, roll: -0.3, speed: 88, throttle: 0.86 },
+    plane: { x: 745, y: 725, z: -2204, heading: 0.47, pitch: 0.08, roll: -0.34, speed: 88, throttle: 0.86 },
     combo: 4, score: 3750, elapsed: 64,
   },
   cockpit: {

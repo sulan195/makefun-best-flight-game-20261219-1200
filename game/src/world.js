@@ -132,6 +132,26 @@ export function stageObjectives(sortie, stageIndex) {
   return out;
 }
 
+// Thermal columns over sun-warmed slopes: real free lift the pilot can
+// hunt to climb without burning fuel (and the autopilot feels it too).
+export const THERMALS = [
+  { x: 900, z: -2600, r: 620, lift: 7.5, name: 'Caldera thermal' },
+  { x: 2800, z: -600, r: 520, lift: 5.5, name: 'Windward thermal' },
+  { x: -1800, z: 2200, r: 480, lift: 5, name: 'Gorge thermal' },
+  { x: -2600, z: -1200, r: 460, lift: 4.5, name: 'Lantern thermal' },
+  { x: 2400, z: 2400, r: 440, lift: 4.5, name: 'Ashford thermal' },
+];
+export function thermalAt(x, z, y = 0) {
+  let best = null;
+  for (const th of THERMALS) {
+    const d = dist2d(x, z, th.x, th.z);
+    if (d >= th.r || y > 1150) continue;
+    const lift = th.lift * (1 - d / th.r) * clamp(1.15 - y / 1400, 0.25, 1);
+    if (!best || lift > best.lift) best = { lift, name: th.name };
+  }
+  return best;
+}
+
 // Weather at a point: base wind + storm-front cells that drift slowly.
 export function weatherAt(x, z, t, sortieWind = 6) {
   let windX = sortieWind * 0.7, windZ = sortieWind * 0.35, rain = 0, turb = 0.08, front = null;
