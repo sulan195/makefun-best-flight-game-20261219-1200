@@ -227,58 +227,112 @@ export function drawResults(ctx, w, h, run, campaign) {
   ctx.fillStyle = 'rgba(8,12,26,0.52)'; ctx.fillRect(0, 0, w, h);
   const k = Math.min(w / 1280, h / 800);
   ctx.save(); ctx.translate(w / 2, h / 2); ctx.scale(k, k); ctx.translate(-640, -400);
-  const x = 190, y = 78, pw = 900, ph = 644;
-  panel(ctx, x, y, pw, ph, 0.96);
+  const x = 190, y = 66, pw = 900, ph = 668;
   const r = run.result || {};
   const stars = run.done ? (r.stars ?? 1) : 0;
-  text(ctx, run.done ? 'SORTIE COMPLETE' : 'SORTIE FAILED', 640, y + 62, 46, run.done ? '#7be495' : PALETTE.bad, 'center', 800);
-  text(ctx, `Sortie ${run.sortie.id}/9 · ${run.sortie.name} — ${run.sortie.brief}`, 640, y + 98, 22, PALETTE.dim, 'center');
-  // Stars, big and unambiguous.
+  // The debrief is a stamped AIR-MAIL MANIFEST, not a score panel: cream
+  // paper, red/blue airmail border, postage stamp, circular postmark with
+  // wavy cancellation lines, wax-seal stars, dotted-leader ledger rows.
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 26; ctx.shadowOffsetY = 10;
+  ctx.fillStyle = '#f4e7c8'; roundRect(ctx, x, y, pw, ph, 10); ctx.fill();
+  ctx.restore();
+  ctx.save(); roundRect(ctx, x, y, pw, ph, 10); ctx.clip();
+  // Airmail border: diagonal red/blue stripes around the paper edge.
+  for (let i = -ph; i < pw + ph; i += 44) {
+    ctx.fillStyle = (Math.floor(i / 44) % 2 === 0) ? '#b83a2e' : '#274a7c';
+    ctx.beginPath();
+    ctx.moveTo(x + i, y); ctx.lineTo(x + i + 22, y); ctx.lineTo(x + i + 22 - ph, y + ph); ctx.lineTo(x + i - ph, y + ph);
+    ctx.closePath(); ctx.fill();
+  }
+  const paper = ctx.createLinearGradient(0, y, 0, y + ph);
+  paper.addColorStop(0, '#f7ecd2'); paper.addColorStop(1, '#eeddb4');
+  ctx.fillStyle = paper; roundRect(ctx, x + 16, y + 16, pw - 32, ph - 32, 6); ctx.fill();
+  ctx.strokeStyle = 'rgba(122,90,40,0.5)'; ctx.lineWidth = 1.6;
+  roundRect(ctx, x + 24, y + 24, pw - 48, ph - 48, 5); ctx.stroke();
+  // Faint route map printed on the paper: dashed legs between isles.
+  ctx.strokeStyle = 'rgba(39,74,124,0.11)'; ctx.lineWidth = 2.4; ctx.setLineDash([7, 8]);
+  ctx.beginPath();
+  const routePts = [[300, 560], [430, 470], [560, 520], [690, 420], [820, 470], [950, 380]];
+  routePts.forEach(([rx, ry], i) => { i ? ctx.quadraticCurveTo(routePts[i - 1][0] + 60, routePts[i - 1][1] - 46, rx, ry) : ctx.moveTo(rx, ry); });
+  ctx.stroke(); ctx.setLineDash([]);
+  for (const [rx, ry] of routePts) {
+    ctx.fillStyle = 'rgba(184,58,46,0.22)';
+    ctx.beginPath(); ctx.arc(rx, ry, 5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+
+  const ink = '#2c2416', inkDim = '#6b5a38';
+  text(ctx, '—  E M B E R   I S L E S   A I R - M A I L   M A N I F E S T  —', 640, y + 58, 19, inkDim, 'center', 800);
+  text(ctx, run.done ? 'SORTIE COMPLETE' : 'SORTIE FAILED', 640, y + 110, 47, run.done ? '#1e6b3a' : '#b83a2e', 'center', 800);
+  text(ctx, `Sortie ${run.sortie.id}/9 · ${run.sortie.name}`, 640, y + 142, 24, inkDim, 'center', 800);
+  text(ctx, run.sortie.brief, 640, y + 168, 20, inkDim, 'center');
+
+  // Postage stamp, top-left: perforated edge, seaplane over the caldera,
+  // denomination = cargo accuracy.
+  ctx.save(); ctx.translate(x + 104, y + 118); ctx.rotate(-0.055);
+  ctx.fillStyle = '#fdf8ea'; ctx.fillRect(-66, -54, 132, 108);
+  ctx.strokeStyle = 'rgba(107,90,56,0.75)'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
+  ctx.strokeRect(-66, -54, 132, 108); ctx.setLineDash([]);
+  const stampSky = ctx.createLinearGradient(0, -46, 0, 46);
+  stampSky.addColorStop(0, '#27406e'); stampSky.addColorStop(0.65, '#c65b33'); stampSky.addColorStop(1, '#f2a65a');
+  ctx.fillStyle = stampSky; ctx.fillRect(-57, -45, 114, 90);
+  ctx.fillStyle = '#ff6a26'; ctx.beginPath(); ctx.moveTo(-57, 45); ctx.lineTo(-6, 6); ctx.lineTo(30, 45); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(12, 8, 6, 0, Math.PI * 2); ctx.fill();
+  // Stamp seaplane silhouette, banking.
+  ctx.save(); ctx.translate(2, -14); ctx.rotate(-0.22); ctx.fillStyle = '#0d3a46';
+  ctx.beginPath(); ctx.ellipse(0, 0, 32, 6.5, 0, 0, Math.PI * 2); ctx.fill(); // fuselage
+  ctx.beginPath(); ctx.moveTo(-2, -3); ctx.lineTo(14, -22); ctx.lineTo(21, -21); ctx.lineTo(12, -2); ctx.closePath(); ctx.fill(); // wing up
+  ctx.beginPath(); ctx.moveTo(0, 3); ctx.lineTo(12, 15); ctx.lineTo(18, 14); ctx.lineTo(10, 3); ctx.closePath(); ctx.fill(); // wing down
+  ctx.beginPath(); ctx.moveTo(-29, -1); ctx.lineTo(-42, -14); ctx.lineTo(-35, 1); ctx.lineTo(-42, 8); ctx.lineTo(-30, 4); ctx.closePath(); ctx.fill(); // tail
+  ctx.beginPath(); ctx.ellipse(2, 13, 17, 3.6, 0, 0, Math.PI * 2); ctx.fill(); // float
+  ctx.fillRect(-2, 4, 3, 7); ctx.fillRect(10, 4, 3, 7);
+  ctx.restore();
+  text(ctx, 'EMBER ISLES', 0, -30, 12.5, '#fdf8ea', 'center', 800);
+  text(ctx, r.cargoAccuracy != null ? `${r.cargoAccuracy}` : '—', 40, 40, 26, '#fdf8ea', 'center', 800);
+  text(ctx, 'AIR MAIL', -32, 40, 11.5, '#fdf8ea', 'center', 800);
+  ctx.restore();
+
+  // Circular postmark, top-right, with wavy cancellation lines running left.
+  ctx.save(); ctx.translate(x + pw - 104, y + 126); ctx.rotate(0.16);
+  ctx.strokeStyle = 'rgba(39,58,92,0.82)'; ctx.lineWidth = 3.4;
+  ctx.beginPath(); ctx.arc(0, 0, 64, 0, Math.PI * 2); ctx.stroke();
+  ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(0, 0, 52, 0, Math.PI * 2); ctx.stroke();
+  text(ctx, 'EMBER ISLES', 0, -24, 15, 'rgba(39,58,92,0.9)', 'center', 800);
+  text(ctx, run.done ? 'DELIVERED' : 'RETURNED', 0, 2, 19, 'rgba(39,58,92,0.95)', 'center', 800);
+  text(ctx, `SORTIE ${run.sortie.id} / 9`, 0, 26, 14, 'rgba(39,58,92,0.9)', 'center', 800);
+  ctx.strokeStyle = 'rgba(39,58,92,0.55)'; ctx.lineWidth = 3;
+  for (let li = 0; li < 4; li++) {
+    ctx.beginPath();
+    for (let px = -196; px <= -58; px += 6) {
+      const py = -30 + li * 20 + Math.sin((px + 196) / 13) * 5;
+      px === -196 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Wax-seal stars.
   for (let i = 0; i < 3; i++) {
-    const sx = 640 + (i - 1) * 92;
-    ctx.font = '800 72px Georgia, serif'; ctx.textAlign = 'center';
-    ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(8,12,26,0.9)';
-    ctx.strokeText('★', sx, y + 190);
-    ctx.fillStyle = i < stars ? '#ffd166' : 'rgba(159,180,196,0.35)';
-    ctx.fillText('★', sx, y + 190);
+    const sx = 640 + (i - 1) * 104, sy = y + 216;
+    const seal = ctx.createRadialGradient(sx - 10, sy - 12, 6, sx, sy, 42);
+    if (i < stars) { seal.addColorStop(0, '#d9533a'); seal.addColorStop(1, '#8f2718'); }
+    else { seal.addColorStop(0, '#cbbd9c'); seal.addColorStop(1, '#a08c62'); }
+    ctx.fillStyle = seal;
+    ctx.beginPath();
+    for (let a = 0; a <= Math.PI * 2 + 0.01; a += 0.35) {
+      const rr = 40 + Math.sin(a * 7 + i * 2.1) * 3.2;
+      const px = sx + Math.cos(a) * rr, py = sy + Math.sin(a) * rr;
+      a === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+    }
+    ctx.closePath(); ctx.fill();
+    ctx.font = '800 46px Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = i < stars ? '#ffe6a8' : 'rgba(244,234,210,0.75)';
+    ctx.fillText('★', sx, sy + 17);
   }
   text(ctx, run.done ? 'Mail delivered before the ash closed the runway.' : 'The mail did not get through this time.',
-    640, y + 250, 22, '#dffaff', 'center');
-  // Hero visual INSIDE the panel: the seaplane head-on with a mail sack
-  // under each wing — nothing crosses the panel border.
-  ctx.save(); ctx.translate(640, y + 168);
-  for (const side of [-1, 1]) {
-    const bx = side * 252;
-    ctx.save(); ctx.translate(bx, 6); ctx.rotate(side * 0.08);
-    const sack = ctx.createLinearGradient(-44, 0, 44, 0);
-    sack.addColorStop(0, '#a86a33'); sack.addColorStop(0.5, '#e0a458'); sack.addColorStop(1, '#8a5426');
-    ctx.fillStyle = sack;
-    ctx.beginPath(); ctx.ellipse(0, 10, 46, 54, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#6e421c'; ctx.lineWidth = 3.6; ctx.stroke();
-    ctx.fillStyle = '#8a5426'; ctx.fillRect(-25, -50, 50, 17);
-    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(-25, -33); ctx.lineTo(25, -33); ctx.stroke();
-    ctx.fillStyle = '#f4ead2'; ctx.fillRect(-29, -8, 58, 38);
-    ctx.strokeStyle = '#c6531f'; ctx.lineWidth = 2.6; ctx.strokeRect(-29, -8, 58, 38);
-    ctx.beginPath(); ctx.moveTo(-29, -8); ctx.lineTo(0, 14); ctx.lineTo(29, -8); ctx.stroke();
-    ctx.fillStyle = '#c6531f'; ctx.beginPath(); ctx.arc(20, 21, 8, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-  }
-  // Wing behind the stars, tips stopping well inside the panel.
-  const wingG = ctx.createLinearGradient(-300, 0, 300, 0);
-  wingG.addColorStop(0, '#ff7a33'); wingG.addColorStop(0.18, '#17808f');
-  wingG.addColorStop(0.5, '#1d9db0'); wingG.addColorStop(0.82, '#17808f'); wingG.addColorStop(1, '#ff7a33');
-  ctx.fillStyle = wingG;
-  ctx.beginPath();
-  ctx.moveTo(-298, -34); ctx.lineTo(-40, -52); ctx.lineTo(40, -52); ctx.lineTo(298, -34);
-  ctx.lineTo(284, -12); ctx.lineTo(38, -26); ctx.lineTo(-38, -26); ctx.lineTo(-284, -12);
-  ctx.closePath(); ctx.fill();
-  for (const [nx, nc] of [[-298, '#ff5d5d'], [298, '#7be495']]) {
-    ctx.fillStyle = nc; ctx.shadowColor = nc; ctx.shadowBlur = 14;
-    ctx.beginPath(); ctx.arc(nx, -26, 7, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.shadowBlur = 0;
-  ctx.restore();
+    640, y + 292, 23, ink, 'center', 800);
+
   const elapsed = r.elapsed ?? Math.floor(run.elapsed);
   const par = r.par ?? run.ghostPar;
   const delta = par - elapsed;
@@ -288,25 +342,29 @@ export function drawResults(ctx, w, h, run, campaign) {
   const rows = [
     ['Score · best combo', `${r.score ?? run.score}  ·  combo x${r.bestCombo ?? Math.max(1, run.bestCombo)}`],
     ['Time vs ghost par', `${elapsed}s / par ${par}s · ${delta >= 0 ? `${delta}s under` : `${-delta}s over`}`],
-    ['Cargo', cargo],
+    ['Cargo manifest', cargo],
     ['Fuel bonus · mail scrip', `${r.fuelBonus ? `+${r.fuelBonus} (${r.fuelLeft}% left)` : '—'}  ·  ${run.scripEarned ? `+${run.scripEarned} scrip` : ''} balance ${campaign.scrip}`],
     ['Landing', run.landing ? `${run.landing.grade} (+${200 + run.landing.score})` : '—  (drop sortie, no landing)'],
-    ['New feats', (r.newFeats?.length ? r.newFeats.join(' · ') : 'none') + `  (${campaign.feats.length}/24)`],
+    ['New feats stamped', (r.newFeats?.length ? r.newFeats.join(' · ') : 'none') + `  (${campaign.feats.length}/24)`],
   ];
   rows.forEach((row, i) => {
-    const ry = y + 288 + i * 46;
-    if (i % 2 === 0) { ctx.fillStyle = 'rgba(255,255,255,0.045)'; roundRect(ctx, x + 44, ry - 32, pw - 88, 46, 8); ctx.fill(); }
-    text(ctx, row[0], x + 64, ry, 23, PALETTE.dim);
-    text(ctx, row[1], x + pw - 64, ry, 23, '#ffffff', 'right', 800);
+    const ry = y + 340 + i * 44;
+    text(ctx, row[0], x + 64, ry, 23, inkDim);
+    text(ctx, row[1], x + pw - 64, ry, 23, ink, 'right', 800);
+    ctx.font = '700 23px Georgia, serif';
+    const lw = ctx.measureText(row[0]).width, vw = ctx.measureText(row[1]).width;
+    ctx.strokeStyle = 'rgba(107,90,56,0.55)'; ctx.lineWidth = 2; ctx.setLineDash([2, 6]);
+    ctx.beginPath(); ctx.moveTo(x + 76 + lw, ry - 6); ctx.lineTo(x + pw - 76 - vw, ry - 6); ctx.stroke();
+    ctx.setLineDash([]);
   });
   // Action buttons: continue / upgrade / chart.
-  const buttons = [['ENTER', '▶ NEXT SORTIE'], ['B', '⬆ UPGRADE REFITS'], ['C', 'CAMPAIGN CHART']];
+  const buttons = [['ENTER', '▶ NEXT SORTIE'], ['B', '⬆ UPGRADE REFITS'], ['C', 'AIR-MAIL CHART']];
   buttons.forEach((b, i) => {
-    const bx = x + 44 + i * 276, by = y + ph - 76;
-    ctx.fillStyle = i === 0 ? 'rgba(255,122,51,0.34)' : 'rgba(255,255,255,0.06)';
-    ctx.strokeStyle = i === 0 ? '#ffb347' : 'rgba(217,164,65,0.55)'; ctx.lineWidth = 2;
-    roundRect(ctx, bx, by, 260, 52, 10); ctx.fill(); ctx.stroke();
-    text(ctx, `${b[0]} — ${b[1]}`, bx + 130, by + 34, 19, i === 0 ? '#ffe6a8' : '#dffaff', 'center', 800);
+    const bx = x + 44 + i * 276, by = y + ph - 80;
+    ctx.fillStyle = i === 0 ? '#b83a2e' : '#22304a';
+    ctx.strokeStyle = i === 0 ? '#8f2718' : '#101a2c'; ctx.lineWidth = 2;
+    roundRect(ctx, bx, by, 260, 54, 10); ctx.fill(); ctx.stroke();
+    text(ctx, `${b[0]} — ${b[1]}`, bx + 130, by + 35, 19, '#fdf8ea', 'center', 800);
   });
   ctx.restore();
 }
@@ -318,86 +376,197 @@ const SORTIE_MARKERS = [
   [0, 400], [-2600, -1200], [900, -2600], [-2450, 820], [-1800, 2520],
   [2800, -600], [-600, -3800], [3600, -3000], [1850, -1400],
 ];
-// Per-sortie label offsets so names/best scores never sit on a neighbour.
-// [labelDx, labelDy] per sortie — hand-placed so no two labels collide.
+// Per-sortie label-plate centres [dx, dy] from the node — hand-placed so
+// no plate sits on a neighbour node, the route, or the chart edge.
 const MARKER_LABEL = [
-  [96, -40], [0, -56], [-88, 60], [-72, 62], [122, 16],
-  [0, 68], [0, -56], [-30, -56], [74, -42],
+  [0, -64], [0, -62], [-116, 4], [-58, 52], [120, 2],
+  [0, 60], [0, -62], [-38, -62], [40, -58],
 ];
 const MAP_SHORT = { 'First Light Mail': 'First Light', 'Squall Line Rescue': 'Squall Rescue' };
 export function drawCampaignMap(ctx, w, h, campaign, selected) {
   ctx.fillStyle = 'rgba(8,12,26,0.6)'; ctx.fillRect(0, 0, w, h);
   const k = Math.min(w / 1280, h / 800);
   ctx.save(); ctx.translate(w / 2, h / 2); ctx.scale(k, k); ctx.translate(-640, -400);
-  shadowText(ctx, 'CAMPAIGN CHART — EMBER ISLES', 640, 56, 42, '#ffd166');
+  shadowText(ctx, 'EMBER ISLES AIR-MAIL CHART', 640, 56, 44, '#ffd166');
   shadowText(ctx, '9 sorties · 18 stages · 3 storm fronts · 12 refits · 24 feats', 640, 90, 22, '#dffaff');
   // Chart panel (left).
   const cx = 32, cy = 110, cw = 800, ch = 640;
   panel(ctx, cx, cy, cw, ch, 0.95);
   const sea = { x: cx + 22, y: cy + 22, w: cw - 44, h: ch - 44 };
   const seaGrad = ctx.createLinearGradient(0, sea.y, 0, sea.y + sea.h);
-  seaGrad.addColorStop(0, '#0e3a56'); seaGrad.addColorStop(1, '#14607e');
+  seaGrad.addColorStop(0, '#0d3350'); seaGrad.addColorStop(1, '#155e7d');
   ctx.fillStyle = seaGrad; roundRect(ctx, sea.x, sea.y, sea.w, sea.h, 12); ctx.fill();
   const mapX = wx => sea.x + (wx + 4500) / 9100 * sea.w;
   const mapY = wz => sea.y + (wz + 5000) / 8900 * sea.h;
   ctx.save(); roundRect(ctx, sea.x, sea.y, sea.w, sea.h, 12); ctx.clip();
-  // Storm fronts as dashed weather cells.
+  // Lat/long graticule with degree ticks — an aviation chart, not a grid
+  // of towers: faint meridians, soundings, compass rose in open sea.
+  ctx.strokeStyle = 'rgba(191,232,255,0.13)'; ctx.lineWidth = 1.4;
+  for (let i = 1; i < 8; i++) {
+    ctx.beginPath(); ctx.moveTo(sea.x + sea.w * i / 8, sea.y); ctx.lineTo(sea.x + sea.w * i / 8, sea.y + sea.h); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(sea.x, sea.y + sea.h * i / 8); ctx.lineTo(sea.x + sea.w, sea.y + sea.h * i / 8); ctx.stroke();
+  }
+  ctx.font = '700 13px Georgia, serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(191,232,255,0.5)';
+  for (let i = 1; i < 8; i++) ctx.fillText(`${158 + i}°E`, sea.x + sea.w * i / 8, sea.y + 18);
+  for (let i = 1; i < 8; i++) ctx.fillText(`${i}°S`, sea.x + 22, sea.y + sea.h * i / 8 - 5);
+  // Depth soundings scattered in open water.
+  ctx.font = 'italic 700 14px Georgia, serif'; ctx.fillStyle = 'rgba(191,232,255,0.34)';
+  for (const [sx, sy, sv] of [[150, 240, '412'], [660, 180, '980'], [120, 470, '260'], [700, 560, '640'], [250, 660, '188']]) {
+    ctx.fillText(sv, sx, sy);
+  }
+  // Storm fronts: spiral weather cells with name plates.
   for (const f of STORM_FRONTS) {
-    ctx.strokeStyle = 'rgba(191,232,255,0.55)'; ctx.lineWidth = 2; ctx.setLineDash([8, 7]);
-    ctx.beginPath(); ctx.arc(mapX(f.x), mapY(f.z), f.r / 9100 * sea.w, 0, Math.PI * 2); ctx.stroke();
+    const fx = mapX(f.x), fy = mapY(f.z), fr = f.r / 9100 * sea.w;
+    ctx.strokeStyle = 'rgba(191,232,255,0.4)'; ctx.lineWidth = 2; ctx.setLineDash([9, 8]);
+    ctx.beginPath(); ctx.arc(fx, fy, fr, 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]);
-  }
-  // Islands, named.
-  for (const isl of ISLANDS) {
-    const ix = mapX(isl.x), iy = mapY(isl.z), ir = isl.r / 9100 * sea.w * 0.54;
-    ctx.fillStyle = isl.volcano ? 'rgba(138,74,58,0.66)' : 'rgba(44,99,62,0.55)';
-    ctx.strokeStyle = '#e8c98a'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.ellipse(ix, iy, ir, ir * 0.82, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    if (isl.volcano) {
-      ctx.fillStyle = '#ff6a26'; ctx.beginPath(); ctx.arc(ix, iy, 11, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(ix, iy, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(191,232,255,0.3)'; ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    for (let a = 0; a < Math.PI * 5; a += 0.25) {
+      const rr = fr * 0.14 + (fr * 0.72) * a / (Math.PI * 5);
+      const px = fx + Math.cos(a + 1.2) * rr, py = fy + Math.sin(a + 1.2) * rr * 0.86;
+      a === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
     }
-    const nameOff = {
-      'Ember Cay': [132, 66], 'Mount Ember': [-118, 52], 'Lantern Cay': [-84, 88],
-      'Windward Ridge': [0, 94], 'Kite Gorge Isle': [-58, 68], 'Ashford Isle': [0, ir * 0.6],
-      'Far Lantern': [-96, 4], 'Serum Rock': [34, 78],
-    }[isl.name] || [0, ir * 0.6];
-    
+    ctx.stroke();
   }
+  // Islands: irregular coast polygons (deterministic jitter), named.
+  ISLANDS.forEach((isl, ii) => {
+    const ix = mapX(isl.x), iy = mapY(isl.z), ir = isl.r / 9100 * sea.w * 0.58;
+    ctx.beginPath();
+    for (let a = 0; a <= Math.PI * 2 + 0.01; a += Math.PI / 14) {
+      const jitter = 0.87 + 0.19 * Math.abs(Math.sin(ii * 7.3 + a * 3.1));
+      const px = ix + Math.cos(a) * ir * jitter, py = iy + Math.sin(a) * ir * 0.8 * jitter;
+      a === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = isl.volcano ? 'rgba(122,66,50,0.85)' : 'rgba(38,92,58,0.85)';
+    ctx.strokeStyle = '#e8c98a'; ctx.lineWidth = 2.6;
+    ctx.fill(); ctx.stroke();
+    if (isl.volcano) {
+      ctx.fillStyle = '#ff6a26'; ctx.beginPath(); ctx.arc(ix, iy, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(ix, iy, 5.5, 0, Math.PI * 2); ctx.fill();
+    }
+  });
   // Runway tick on Ember Cay.
   ctx.fillStyle = '#f4ead2'; ctx.fillRect(mapX(0) - 3, mapY(0) - 16, 6, 32);
-  // Mail route through the sorties, in order.
-  ctx.strokeStyle = 'rgba(255,209,102,0.75)'; ctx.lineWidth = 2.5; ctx.setLineDash([3, 8]);
-  ctx.beginPath();
-  SORTIE_MARKERS.forEach(([mx, mz], i) => { const px = mapX(mx), py = mapY(mz); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
-  ctx.stroke(); ctx.setLineDash([]);
-  // Sortie markers: number, lock/done state, stars, name.
+  // THE MAIL ROUTE: curved flight legs in campaign order, flown legs solid
+  // gold, legs ahead dashed, arrowhead on every leg, plane glyph parked at
+  // the selected airfield pointing down its next leg.
+  const pts = SORTIE_MARKERS.map(([mx, mz]) => [mapX(mx), mapY(mz)]);
+  const leg = (i) => {
+    const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
+    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1;
+    const bend = Math.min(46, len * 0.16) * (i % 2 ? -1 : 1);
+    return { x0, y0, x1, y1, cxp: mx - dy / len * bend, cyp: my + dx / len * bend };
+  };
+  for (let i = 0; i < pts.length - 1; i++) {
+    const L = leg(i);
+    const flown = Boolean(campaign.best[SORTIES[i + 1].id]) || SORTIES[i + 1].id <= campaign.unlocked - 1;
+    ctx.strokeStyle = flown ? 'rgba(255,209,102,0.95)' : 'rgba(255,230,168,0.55)';
+    ctx.lineWidth = flown ? 4.2 : 3.2;
+    ctx.setLineDash(flown ? [] : [10, 8]);
+    ctx.beginPath(); ctx.moveTo(L.x0, L.y0); ctx.quadraticCurveTo(L.cxp, L.cyp, L.x1, L.y1); ctx.stroke();
+    ctx.setLineDash([]);
+    // Arrowhead at 62% along the leg.
+    const t = 0.62, mt = 1 - t;
+    const ax = mt * mt * L.x0 + 2 * mt * t * L.cxp + t * t * L.x1;
+    const ay = mt * mt * L.y0 + 2 * mt * t * L.cyp + t * t * L.y1;
+    const ang = Math.atan2(2 * mt * (L.cyp - L.y0) + 2 * t * (L.y1 - L.cyp), 2 * mt * (L.cxp - L.x0) + 2 * t * (L.x1 - L.cxp));
+    ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang);
+    ctx.fillStyle = flown ? '#ffd166' : 'rgba(255,230,168,0.8)';
+    ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(-9, -8); ctx.lineTo(-4, 0); ctx.lineTo(-9, 8); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  // Compass rose in the open south-east sea.
+  ctx.save(); ctx.translate(sea.x + sea.w - 92, sea.y + sea.h - 96);
+  ctx.strokeStyle = 'rgba(255,209,102,0.55)'; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.arc(0, 0, 52, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, 0, 38, 0, Math.PI * 2); ctx.stroke();
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4, long = i % 2 === 0;
+    ctx.fillStyle = i === 0 ? '#ff7a33' : 'rgba(255,230,168,0.75)';
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * (long ? 52 : 34), Math.sin(a) * (long ? 52 : 34));
+    ctx.lineTo(Math.cos(a + 0.16) * 10, Math.sin(a + 0.16) * 10);
+    ctx.lineTo(Math.cos(a - 0.16) * 10, Math.sin(a - 0.16) * 10);
+    ctx.closePath(); ctx.fill();
+  }
+  text(ctx, 'N', 0, -60, 20, '#ffb347', 'center', 800);
+  ctx.restore();
+  // Airfield roundels: number, state badge, stars under the roundel.
   SORTIES.forEach((sortie, i) => {
-    const [mx, mz] = SORTIE_MARKERS[i];
-    const px = mapX(mx), py = mapY(mz);
+    const [px, py] = pts[i];
     const locked = sortie.id > campaign.unlocked;
     const done = Boolean(campaign.best[sortie.id]);
     const sel = sortie.id === selected;
-    if (sel) { ctx.strokeStyle = '#7bf1ff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(px, py, 47, 0, Math.PI * 2); ctx.stroke(); }
-    ctx.fillStyle = locked ? '#3a4656' : done ? '#2e7d4f' : '#c6531f';
-    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(px, py, 38, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    // Number always big; state is a corner badge, never a replacement glyph.
-    text(ctx, String(sortie.id), px, py + (campaign.stars?.[sortie.id] ? 6 : 13), 36, '#ffffff', 'center', 800);
+    if (sel) {
+      ctx.strokeStyle = '#7bf1ff'; ctx.lineWidth = 4.5;
+      ctx.beginPath(); ctx.arc(px, py, 46, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(123,241,255,0.4)'; ctx.lineWidth = 9;
+      ctx.beginPath(); ctx.arc(px, py, 54, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.fillStyle = locked ? '#39465a' : done ? '#2e7d4f' : '#c6531f';
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3.4;
+    ctx.beginPath(); ctx.arc(px, py, 34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(244,234,210,0.65)'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(px, py, 27, 0, Math.PI * 2); ctx.stroke();
+    text(ctx, String(sortie.id), px, py + (campaign.stars?.[sortie.id] ? 8 : 13), 36, '#ffffff', 'center', 800);
     ctx.fillStyle = locked ? '#22304a' : done ? '#ffd166' : '#7bf1ff';
-    ctx.beginPath(); ctx.arc(px + 30, py - 30, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(px + 27, py - 27, 14, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#0c1424'; ctx.lineWidth = 2; ctx.stroke();
-    text(ctx, locked ? '🔒' : done ? '✓' : '▶', px + 30, py - 23, 15, locked ? '#ffffff' : '#0c1424', 'center', 800);
+    text(ctx, locked ? '🔒' : done ? '✓' : '▶', px + 27, py - 20, 15, locked ? '#ffffff' : '#0c1424', 'center', 800);
     const stars = campaign.stars?.[sortie.id] || 0;
-    const [lx, ly] = MARKER_LABEL[i];
-    shadowText(ctx, `${sortie.id}. ${MAP_SHORT[sortie.name] || sortie.name}`, px + lx, py + ly, 22, locked ? '#8fa3b5' : '#ffe6a8');
-    if (stars) text(ctx, '★'.repeat(stars), px, py + 30, 16, '#ffd166', 'center', 800);
-
+    if (stars) {
+      ctx.font = '800 16px Georgia, serif'; ctx.textAlign = 'center';
+      ctx.lineWidth = 3.4; ctx.strokeStyle = 'rgba(8,20,36,0.85)';
+      ctx.strokeText('★'.repeat(stars), px, py + 26);
+      ctx.fillStyle = '#ffd166'; ctx.fillText('★'.repeat(stars), px, py + 26);
+    }
   });
-  // Storm-front legend chip in open sea, bottom-left of the chart.
-  ctx.fillStyle = 'rgba(12,22,40,0.85)'; ctx.strokeStyle = 'rgba(191,232,255,0.6)'; ctx.lineWidth = 1.6;
-  roundRect(ctx, sea.x + 14, sea.y + sea.h - 38, 428, 27, 8); ctx.fill(); ctx.stroke();
-  text(ctx, '⚠ storm fronts: Ash Plume · Squall Line · Typhoon Edge', sea.x + 28, sea.y + sea.h - 19, 15.5, '#bfe8ff', 'left', 800);
+  // Plane glyph at the selected airfield, nose down the next leg.
+  const selIdx = Math.max(0, SORTIES.findIndex(s2 => s2.id === selected));
+  if (selIdx < pts.length - 1) {
+    const [px, py] = pts[selIdx];
+    const L = leg(selIdx);
+    const ang = Math.atan2(L.cyp - py, L.cxp - px);
+    ctx.save(); ctx.translate(px + Math.cos(ang) * 58, py + Math.sin(ang) * 58); ctx.rotate(ang);
+    ctx.fillStyle = '#fdf8ea'; ctx.strokeStyle = '#0c1424'; ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(20, 0); ctx.lineTo(2, -4); ctx.lineTo(-6, -20); ctx.lineTo(-12, -20); ctx.lineTo(-10, -4);
+    ctx.lineTo(-18, -9); ctx.lineTo(-20, -3); ctx.lineTo(-16, 0); ctx.lineTo(-20, 3); ctx.lineTo(-18, 9);
+    ctx.lineTo(-10, 4); ctx.lineTo(-12, 20); ctx.lineTo(-6, 20); ctx.lineTo(2, 4);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  // Label plates: big, backed, clamped inside the chart.
+  SORTIES.forEach((sortie, i) => {
+    const [px, py] = pts[i];
+    const locked = sortie.id > campaign.unlocked;
+    const label = `${sortie.id}. ${MAP_SHORT[sortie.name] || sortie.name}`;
+    ctx.font = '800 24px Georgia, serif';
+    const tw = ctx.measureText(label).width;
+    const [lx, ly] = MARKER_LABEL[i];
+    const plateW = tw + 26, plateH = 36;
+    const plateX = Math.max(sea.x + 8, Math.min(sea.x + sea.w - plateW - 8, px + lx - plateW / 2));
+    const plateY = Math.max(sea.y + 8, Math.min(sea.y + sea.h - plateH - 8, py + ly - plateH / 2));
+    ctx.fillStyle = 'rgba(10,22,40,0.88)';
+    ctx.strokeStyle = locked ? 'rgba(159,180,196,0.6)' : 'rgba(255,209,102,0.85)';
+    ctx.lineWidth = 1.8;
+    roundRect(ctx, plateX, plateY, plateW, plateH, 9); ctx.fill(); ctx.stroke();
+    text(ctx, label, plateX + plateW / 2, plateY + 26, 24, locked ? '#a9bccd' : '#ffe6a8', 'center', 800);
+  });
+  // Legend chip, bottom-left open sea.
+  ctx.fillStyle = 'rgba(12,22,40,0.88)'; ctx.strokeStyle = 'rgba(255,209,102,0.6)'; ctx.lineWidth = 1.6;
+  roundRect(ctx, sea.x + 14, sea.y + sea.h - 44, 478, 32, 9); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(sea.x + 28, sea.y + sea.h - 28); ctx.lineTo(sea.x + 62, sea.y + sea.h - 28); ctx.stroke();
+  text(ctx, 'flown', sea.x + 68, sea.y + sea.h - 20, 16, '#ffe6a8', 'left', 800);
+  ctx.strokeStyle = 'rgba(255,230,168,0.7)'; ctx.lineWidth = 3; ctx.setLineDash([8, 6]);
+  ctx.beginPath(); ctx.moveTo(sea.x + 128, sea.y + sea.h - 28); ctx.lineTo(sea.x + 162, sea.y + sea.h - 28); ctx.stroke();
+  ctx.setLineDash([]);
+  text(ctx, 'route ahead', sea.x + 168, sea.y + sea.h - 20, 16, '#ffe6a8', 'left', 800);
+  text(ctx, '⚠ Ash · Squall · Typhoon fronts', sea.x + 272, sea.y + sea.h - 20, 16, '#bfe8ff', 'left', 800);
   ctx.restore();
   // Hangar ledger (right): scrip, all 12 refits, feats, selected sortie.
   const hx = 856, hy = 110, hw = 392, hh = 640;
@@ -416,7 +585,7 @@ export function drawCampaignMap(ctx, w, h, campaign, selected) {
     text(ctx, `${owned ? '✓' : '·'} ${r.name}`, hx + 26, ry, 21, owned ? '#7be495' : PALETTE.ink);
     text(ctx, owned ? 'FITTED' : `${r.cost}`, hx + hw - 26, ry, 20, owned ? '#7be495' : '#ffd166', 'right', 800);
   });
-  const sel = SORTIES.find(s => s.id === selected) || SORTIES[0];
+  const sel = SORTIES.find(s2 => s2.id === selected) || SORTIES[0];
   const by = hy + hh - 106;
   ctx.fillStyle = 'rgba(255,122,51,0.22)'; ctx.strokeStyle = '#ffb347'; ctx.lineWidth = 2;
   roundRect(ctx, hx + 20, by, hw - 40, 62, 10); ctx.fill(); ctx.stroke();
@@ -450,20 +619,54 @@ export function drawPoster(ctx, w, h, a = null, run = null) {
     panel(ctx, w - 18 - sw, 16, sw, 46, 0.82);
     text(ctx, 'SORTIE 9/9 · EMBER CROWN', w - 18 - sw / 2, 47, 23, '#ffe6a8', 'center', 800);
   }
-  const scrim = ctx.createLinearGradient(0, h * 0.62, 0, h);
+  const scrim = ctx.createLinearGradient(0, h * 0.58, 0, h);
   scrim.addColorStop(0, 'rgba(8,12,26,0)');
-  scrim.addColorStop(0.45, 'rgba(8,12,26,0.55)');
-  scrim.addColorStop(1, 'rgba(8,12,26,0.88)');
-  ctx.fillStyle = scrim; ctx.fillRect(0, h * 0.62, w, h * 0.38);
-  const titleSize = Math.min(78, w / 16.5);
-  ctx.font = `800 ${titleSize}px Georgia, serif`; ctx.textAlign = 'center';
-  ctx.lineWidth = Math.max(6, titleSize / 7); ctx.strokeStyle = 'rgba(8,12,26,0.95)';
-  ctx.strokeText(GAME_TITLE, w / 2, h - 116);
-  const grad = ctx.createLinearGradient(0, h - 116 - titleSize, 0, h - 116);
-  grad.addColorStop(0, '#ffe6a8'); grad.addColorStop(1, '#ff8a3d');
-  ctx.fillStyle = grad; ctx.fillText(GAME_TITLE, w / 2, h - 116);
+  scrim.addColorStop(0.42, 'rgba(8,12,26,0.58)');
+  scrim.addColorStop(1, 'rgba(8,12,26,0.92)');
+  ctx.fillStyle = scrim; ctx.fillRect(0, h * 0.58, w, h * 0.42);
+  // Two-line title lockup, auto-fitted to at most 72% of frame width so no
+  // glyph can ever touch or cross a frame edge at any render size:
+  //   EMBER ISLES        (huge)
+  //   — S T O R M   M A I L —   (letterspaced, wing rules + postmark)
+  const fit = (str, size, maxW) => {
+    ctx.font = `800 ${size}px Georgia, serif`;
+    const mw = ctx.measureText(str).width;
+    return mw > maxW ? size * maxW / mw : size;
+  };
+  const line1 = 'EMBER ISLES';
+  const size1 = fit(line1, Math.min(104, w / 12.3), w * 0.72);
+  ctx.font = `800 ${size1}px Georgia, serif`; ctx.textAlign = 'center';
+  ctx.lineWidth = Math.max(7, size1 / 8); ctx.strokeStyle = 'rgba(8,12,26,0.95)';
+  const base1 = h - 150;
+  ctx.strokeText(line1, w / 2, base1);
+  const grad = ctx.createLinearGradient(0, base1 - size1, 0, base1);
+  grad.addColorStop(0, '#fff0c4'); grad.addColorStop(0.55, '#ffb347'); grad.addColorStop(1, '#ff7a33');
+  ctx.fillStyle = grad; ctx.fillText(line1, w / 2, base1);
+  const line2 = 'S T O R M   M A I L';
+  const size2 = fit(line2, Math.min(46, w / 27.8), w * 0.58);
+  ctx.font = `800 ${size2}px Georgia, serif`;
+  const w2 = ctx.measureText(line2).width;
+  const base2 = base1 + size2 + 16;
+  // Wing rules flanking line 2, with nav-light tips.
+  for (const side of [-1, 1]) {
+    const x0 = w / 2 + side * (w2 / 2 + 26), x1 = w / 2 + side * (w2 / 2 + 150);
+    const rule = ctx.createLinearGradient(x0, 0, x1, 0);
+    rule.addColorStop(0, 'rgba(255,209,102,0.95)'); rule.addColorStop(1, 'rgba(255,122,51,0.05)');
+    ctx.fillStyle = rule;
+    ctx.beginPath();
+    ctx.moveTo(x0, base2 - size2 * 0.42); ctx.lineTo(x1, base2 - size2 * 0.30);
+    ctx.lineTo(x1, base2 - size2 * 0.18); ctx.lineTo(x0, base2 - size2 * 0.24);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = side < 0 ? '#ff5d5d' : '#7be495';
+    ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.arc(x0 + side * 4, base2 - size2 * 0.33, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+  ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(8,12,26,0.95)';
+  ctx.strokeText(line2, w / 2, base2);
+  ctx.fillStyle = '#dffaff'; ctx.fillText(line2, w / 2, base2);
   shadowText(ctx, 'Deliver the mail between volcanic isles — before ash and sunset close the runway.',
-    w / 2, h - 72, Math.min(28, w / 46), '#dffaff');
+    w / 2, h - 52, Math.min(27, w / 47), '#dffaff');
   shadowText(ctx, '9 SORTIES · 18 STAGES · 3 STORM FRONTS · 12 REFITS · 24 FEATS',
-    w / 2, h - 34, Math.min(21, w / 60), '#7bf1ff');
+    w / 2, h - 20, Math.min(20, w / 64), '#7bf1ff');
 }

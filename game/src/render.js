@@ -323,29 +323,83 @@ function label(ctx, x, y, text, active) {
 // Detailed chase-view seaplane: shaded fuselage, ember livery, floats,
 // spinning prop disc, nav lights, control-surface deflection.
 export function drawPlane(ctx, w, h, a, t, big = false) {
-  const cx = w / 2, cy = h * (big ? 0.47 : 0.56);
-  const s = Math.min(w, h) / 800 * (big ? 1.5 : 1);
-  ctx.save(); ctx.translate(cx, cy); ctx.rotate(a.roll * 0.75); ctx.scale(s, s);
+  const cx = w / 2, cy = h * (big ? 0.415 : 0.56);
+  const s = Math.min(w, h) / 800 * (big ? 1.42 : 1);
+  // Dynamic 3/4 banking pose, never a symmetric toy: the near wing reads
+  // longer and lower, the far wing foreshortened, the whole airframe sheared
+  // into the turn, floats staggered, canopy and tail offset toward the bank.
+  const bank = Math.max(-1, Math.min(1, a.roll * 2.2));
+  const near = bank < 0 ? 1 : -1; // side dipping toward the viewer
+  const wingNear = 1 + 0.13 * Math.abs(bank);
+  const wingFar = 1 - 0.16 * Math.abs(bank);
+  const tipX = side => side * 338 * (side === near ? wingNear : wingFar);
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(a.roll * 0.85);
+  ctx.transform(1, 0, -bank * 0.16, 1, 0, 0); ctx.scale(s, s);
+  if (big && a.speed > 55) {
+    // Speed streaks + ember stream rushing past the airframe.
+    for (let i = 0; i < 26; i++) {
+      const seed = Math.sin(i * 127.1) * 43758.5;
+      const frac = seed - Math.floor(seed);
+      const sx = -540 + frac * 1080;
+      const sy = -210 + ((i * 83) % 330);
+      const len = 44 + frac * 96;
+      ctx.strokeStyle = i % 4 === 0 ? 'rgba(255,170,90,0.34)' : 'rgba(220,240,255,0.2)';
+      ctx.lineWidth = i % 4 === 0 ? 3 : 2.2;
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + len * (bank < 0 ? 1 : -1) * 0.24, sy + len); ctx.stroke();
+    }
+    for (let i = 0; i < 22; i++) {
+      const frac = ((i * 0.618) + t * 0.35) % 1;
+      const ex = -tipX(-near) * 0.4 + (i % 5 - 2) * 46 + frac * 120 * -near;
+      const ey = 40 + frac * 260;
+      ctx.fillStyle = `rgba(255,${140 + (i % 4) * 26},60,${0.75 * (1 - frac)})`;
+      ctx.beginPath(); ctx.arc(ex, ey, 3.6 - frac * 2.2, 0, Math.PI * 2); ctx.fill();
+    }
+  }
   ctx.fillStyle = 'rgba(0,0,0,0.28)';
   ctx.beginPath(); ctx.ellipse(0, 128, 190, 22, 0, 0, Math.PI * 2); ctx.fill();
   // Tail
+  const tailOff = -bank * 22;
   ctx.fillStyle = '#0f5f6e';
-  ctx.beginPath(); ctx.moveTo(-16, -34); ctx.lineTo(0, -118); ctx.lineTo(20, -118); ctx.lineTo(18, -30); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-16 + tailOff, -34); ctx.lineTo(tailOff, -124); ctx.lineTo(22 + tailOff, -124); ctx.lineTo(18 + tailOff, -30); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#ff7a33';
-  ctx.beginPath(); ctx.moveTo(-4, -118); ctx.lineTo(20, -118); ctx.lineTo(19, -88); ctx.lineTo(-2, -88); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-4 + tailOff, -124); ctx.lineTo(22 + tailOff, -124); ctx.lineTo(21 + tailOff, -90); ctx.lineTo(-2 + tailOff, -90); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#146b7a';
-  ctx.beginPath(); ctx.moveTo(-118, -18 + a.pitch * 30); ctx.lineTo(118, -18 + a.pitch * 30); ctx.lineTo(88, 4); ctx.lineTo(-88, 4); ctx.closePath(); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(tailOff - 118 * (near < 0 ? wingNear : wingFar), -22 + a.pitch * 30);
+  ctx.lineTo(tailOff + 118 * (near > 0 ? wingNear : wingFar), -22 + a.pitch * 30);
+  ctx.lineTo(tailOff + 88, 4); ctx.lineTo(tailOff - 88, 4); ctx.closePath(); ctx.fill();
   // Main wing with ember tips + ailerons
   const wingGrad = ctx.createLinearGradient(-330, 0, 330, 0);
   wingGrad.addColorStop(0, '#ff7a33'); wingGrad.addColorStop(0.16, '#17808f');
   wingGrad.addColorStop(0.5, '#1d9db0'); wingGrad.addColorStop(0.84, '#17808f'); wingGrad.addColorStop(1, '#ff7a33');
+  const tipL = tipX(-1), tipR = tipX(1);
+  const flex = 14 + Math.abs(bank) * 22; // wing bends up under load
   ctx.fillStyle = wingGrad;
   ctx.beginPath();
-  ctx.moveTo(-338, -6 - a.roll * 26); ctx.lineTo(-52, -34); ctx.lineTo(52, -34); ctx.lineTo(338, -6 + a.roll * 26);
-  ctx.lineTo(318, 22 + a.roll * 26); ctx.lineTo(46, 2); ctx.lineTo(-46, 2); ctx.lineTo(-318, 22 - a.roll * 26);
+  ctx.moveTo(tipL, -2 - a.roll * 30);
+  ctx.quadraticCurveTo(tipL * 0.45, -34 - flex, -52, -36);
+  ctx.lineTo(52, -36);
+  ctx.quadraticCurveTo(tipR * 0.45, -34 - flex, tipR, -2 + a.roll * 30);
+  ctx.lineTo(tipR * 0.94, 26 + a.roll * 30);
+  ctx.quadraticCurveTo(tipR * 0.45, 6 - flex * 0.5, 46, 2);
+  ctx.lineTo(-46, 2);
+  ctx.quadraticCurveTo(tipL * 0.45, 6 - flex * 0.5, tipL * 0.94, 26 - a.roll * 30);
   ctx.closePath(); ctx.fill();
   ctx.strokeStyle = 'rgba(255,230,168,0.65)'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(-318, 16 - a.roll * 26); ctx.lineTo(-60, -4); ctx.moveTo(318, 16 + a.roll * 26); ctx.lineTo(60, -4); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(tipL * 0.94, 18 - a.roll * 30); ctx.quadraticCurveTo(tipL * 0.45, -2 - flex * 0.6, -60, -6);
+  ctx.moveTo(tipR * 0.94, 18 + a.roll * 30); ctx.quadraticCurveTo(tipR * 0.45, -2 - flex * 0.6, 60, -6);
+  ctx.stroke();
+  // Ailerons deflected against the bank — control surfaces working.
+  for (const side of [-1, 1]) {
+    const ax0 = side * 210, ax1 = tipX(side) * 0.92;
+    const drop = (side === near ? 13 : -9) * Math.abs(bank);
+    ctx.fillStyle = side === near ? '#0f5f6e' : '#1d9db0';
+    ctx.beginPath();
+    ctx.moveTo(ax0, 8 - flex * 0.35); ctx.lineTo(ax1, 20 + side * a.roll * 30);
+    ctx.lineTo(ax1, 20 + side * a.roll * 30 + drop); ctx.lineTo(ax0, 8 - flex * 0.35 + drop);
+    ctx.closePath(); ctx.fill();
+  }
   // Fuselage
   const body = ctx.createLinearGradient(-46, 0, 46, 0);
   body.addColorStop(0, '#0d4d5c'); body.addColorStop(0.42, '#22a7b8'); body.addColorStop(0.72, '#17808f'); body.addColorStop(1, '#0a3d4a');
@@ -361,51 +415,58 @@ export function drawPlane(ctx, w, h, a, t, big = false) {
   const glass = ctx.createLinearGradient(0, -104, 0, -30);
   glass.addColorStop(0, '#bfeaff'); glass.addColorStop(0.55, '#2c6f9e'); glass.addColorStop(1, '#123a5e');
   ctx.fillStyle = glass;
-  ctx.beginPath(); ctx.ellipse(0, -66, 27, 40, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(-bank * 9, -66, 27, 40, -bank * 0.12, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,0.75)';
-  ctx.beginPath(); ctx.ellipse(-10, -84, 8, 20, -0.35, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(-10 - bank * 9, -84, 8, 20, -0.35, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = '#d9a441'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.ellipse(0, -66, 27, 40, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(-bank * 9, -66, 27, 40, -bank * 0.12, 0, Math.PI * 2); ctx.stroke();
   // Struts + floats (seaplane) / gear
   ctx.strokeStyle = '#0a3d4a'; ctx.lineWidth = 7;
   for (const side of [-1, 1]) {
-    ctx.beginPath(); ctx.moveTo(side * 30, 52); ctx.lineTo(side * 92, 104); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(side * 120, 6); ctx.lineTo(side * 96, 100); ctx.stroke();
-    const fg = ctx.createLinearGradient(side * 60, 0, side * 126, 0);
+    const nearSide = side === near;
+    const fScale = nearSide ? 1 + 0.22 * Math.abs(bank) : 1 - 0.18 * Math.abs(bank);
+    const fx = side * 96 * (nearSide ? 1.06 : 0.92);
+    const fy = 112 + (nearSide ? 16 * Math.abs(bank) : -14 * Math.abs(bank));
+    ctx.beginPath(); ctx.moveTo(side * 30, 52); ctx.lineTo(fx, fy - 8); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(side * 120, 6); ctx.lineTo(fx, fy - 12); ctx.stroke();
+    const fg = ctx.createLinearGradient(fx - 36, 0, fx + 36, 0);
     fg.addColorStop(0, '#ff8a3d'); fg.addColorStop(1, '#c6531f');
     ctx.fillStyle = fg;
-    ctx.beginPath(); ctx.ellipse(side * 96, 112, 34, 15, side * 0.06, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(fx, fy, 36 * fScale, 16 * fScale, side * 0.1, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,0.5)';
-    ctx.beginPath(); ctx.ellipse(side * 88, 104, 20, 5, side * 0.06, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(fx - side * 8, fy - 8 * fScale, 21 * fScale, 5, side * 0.1, 0, Math.PI * 2); ctx.fill();
   }
   // Nav lights + strobe
   const strobe = Math.sin(t * 6) > 0.86;
-  for (const [x, color] of [[-338, '#ff5d5d'], [338, '#7be495']]) {
+  for (const [x, color] of [[tipL, '#ff5d5d'], [tipR, '#7be495']]) {
     ctx.fillStyle = color; ctx.shadowColor = color; ctx.shadowBlur = strobe ? 26 : 12;
-    ctx.beginPath(); ctx.arc(x, -2 + (x < 0 ? -a.roll * 26 : a.roll * 26), 8, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, -2 + (x < 0 ? -a.roll * 30 : a.roll * 30), 8, 0, Math.PI * 2); ctx.fill();
   }
   ctx.shadowBlur = 0;
   // Juice: wingtip contrails + exhaust shimmer at speed, mail sack strapped
   // aft, panel lines and registration so the airframe reads as THIS plane.
   if (a.speed > 62) {
     for (const side of [-1, 1]) {
-      const grad = ctx.createLinearGradient(side * 338, 0, side * 338, 190);
+      const tx = tipX(side);
+      const grad = ctx.createLinearGradient(tx, 0, tx, 210);
       grad.addColorStop(0, 'rgba(255,180,110,0.55)'); grad.addColorStop(1, 'rgba(255,140,70,0)');
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.moveTo(side * 330, 2 + side * a.roll * 26);
-      ctx.quadraticCurveTo(side * 356, 90, side * 300, 196);
-      ctx.quadraticCurveTo(side * 322, 96, side * 318, 16 + side * a.roll * 26);
+      ctx.moveTo(tx - side * 8, 2 + side * a.roll * 30);
+      ctx.quadraticCurveTo(tx + side * 22, 96, tx - side * 52 - bank * 60, 214);
+      ctx.quadraticCurveTo(tx - side * 18, 100, tx - side * 20, 18 + side * a.roll * 30);
       ctx.closePath(); ctx.fill();
     }
   }
-  ctx.strokeStyle = 'rgba(8,40,50,0.5)'; ctx.lineWidth = 2;
-  for (const px of [-210, -120, 120, 210]) {
-    ctx.beginPath(); ctx.moveTo(px, -22 + Math.abs(px) * 0.04); ctx.lineTo(px, 14 + Math.abs(px) * 0.03); ctx.stroke();
+  ctx.strokeStyle = 'rgba(8,40,50,0.42)'; ctx.lineWidth = 2;
+  for (const px of [-230, -150, 150, 230]) {
+    const side = Math.sign(px);
+    const topY = -26 - flex * 0.55 + Math.abs(px) * 0.045 + side * a.roll * 18;
+    ctx.beginPath(); ctx.moveTo(px, topY); ctx.lineTo(px + side * 7, topY + 30); ctx.stroke();
   }
   ctx.font = '800 21px Georgia, serif'; ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(244,234,210,0.92)';
-  ctx.fillText('EMBER-9', -196, 6); ctx.fillText('MAIL', 196, 6);
+  ctx.fillText('EMBER-9', tipL * 0.58, 2); ctx.fillText('MAIL', tipR * 0.58, 2);
   // Mail sack lashed behind the canopy, envelope flap visible.
   ctx.save(); ctx.translate(38, 74); ctx.rotate(0.1);
   const sackG = ctx.createLinearGradient(-26, 0, 26, 0);
