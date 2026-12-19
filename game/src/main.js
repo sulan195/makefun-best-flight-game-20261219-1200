@@ -170,8 +170,8 @@ function draw() {
   drawSky(ctx, w, h, cam, t, storm);
   drawTerrain(ctx, cam, plane, t);
   drawProps(ctx, cam, props, plane, t);
-  if (state !== 'title') drawObjectives(ctx, cam, run, t);
-  if (view === 'chase') drawPlane(ctx, w, h, plane, t);
+  if (state !== 'title' && !poster) drawObjectives(ctx, cam, run, t);
+  if (view === 'chase') drawPlane(ctx, w, h, plane, t, poster);
   else { drawCockpitFrame(ctx, w, h, plane, t); }
   effects.draw(ctx, w, h, state === 'flying' ? storm : 0, t);
   if (state === 'title') drawTitle(ctx, w, h, campaign, selected, t);

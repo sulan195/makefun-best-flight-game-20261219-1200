@@ -225,6 +225,27 @@ export function drawResults(ctx, w, h, run, campaign) {
   }
   text(ctx, run.done ? 'Mail delivered before the ash closed the runway.' : 'The mail did not get through this time.',
     640, y + 210, 21, '#dffaff', 'center');
+  // Big mail sack with wings flanking the stars: the cargo is the hero.
+  for (const side of [-1, 1]) {
+    const bx = 640 + side * 330, by = y + 150;
+    ctx.save(); ctx.translate(bx, by); ctx.rotate(side * 0.12);
+    ctx.fillStyle = '#17808f';
+    ctx.beginPath(); ctx.moveTo(side * 18, -6); ctx.lineTo(side * 118, -42); ctx.lineTo(side * 104, 2); ctx.lineTo(side * 20, 22); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ff7a33'; ctx.beginPath(); ctx.arc(side * 112, -34, 10, 0, Math.PI * 2); ctx.fill();
+    const sack = ctx.createLinearGradient(-52, 0, 52, 0);
+    sack.addColorStop(0, '#a86a33'); sack.addColorStop(0.5, '#d99a4e'); sack.addColorStop(1, '#8a5426');
+    ctx.fillStyle = sack;
+    ctx.beginPath(); ctx.ellipse(0, 18, 54, 62, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#6e421c'; ctx.lineWidth = 4; ctx.stroke();
+    ctx.fillStyle = '#8a5426'; ctx.fillRect(-30, -52, 60, 20);
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(-30, -32); ctx.lineTo(30, -32); ctx.stroke();
+    ctx.fillStyle = '#f4ead2'; ctx.fillRect(-34, -6, 68, 44);
+    ctx.strokeStyle = '#c6531f'; ctx.lineWidth = 3; ctx.strokeRect(-34, -6, 68, 44);
+    ctx.beginPath(); ctx.moveTo(-34, -6); ctx.lineTo(0, 20); ctx.lineTo(34, -6); ctx.stroke();
+    ctx.fillStyle = '#c6531f'; ctx.beginPath(); ctx.arc(24, 28, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
   const elapsed = r.elapsed ?? Math.floor(run.elapsed);
   const par = r.par ?? run.ghostPar;
   const delta = par - elapsed;
@@ -308,11 +329,11 @@ export function drawCampaignMap(ctx, w, h, campaign, selected) {
       'Windward Ridge': [0, 94], 'Kite Gorge Isle': [-58, 68], 'Ashford Isle': [0, ir * 0.6],
       'Far Lantern': [-96, 4], 'Serum Rock': [34, 78],
     }[isl.name] || [0, ir * 0.6];
-    shadowText(ctx, isl.name, ix + nameOff[0], iy + nameOff[1], 16, '#f4ead2');
+    
   }
   // Runway tick on Ember Cay.
   ctx.fillStyle = '#f4ead2'; ctx.fillRect(mapX(0) - 3, mapY(0) - 16, 6, 32);
-  text(ctx, 'RWY 09', mapX(0) + 34, mapY(0) + 5, 14, '#f4ead2', 'left', 800);
+  text(ctx, 'RWY 09', mapX(0) + 34, mapY(0) + 7, 20, '#f4ead2', 'left', 800);
   // Mail route through the sorties, in order.
   ctx.strokeStyle = 'rgba(255,209,102,0.75)'; ctx.lineWidth = 2.5; ctx.setLineDash([3, 8]);
   ctx.beginPath();
@@ -325,17 +346,16 @@ export function drawCampaignMap(ctx, w, h, campaign, selected) {
     const locked = sortie.id > campaign.unlocked;
     const done = Boolean(campaign.best[sortie.id]);
     const sel = sortie.id === selected;
-    if (sel) { ctx.strokeStyle = '#7bf1ff'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(px, py, 31, 0, Math.PI * 2); ctx.stroke(); }
+    if (sel) { ctx.strokeStyle = '#7bf1ff'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(px, py, 42, 0, Math.PI * 2); ctx.stroke(); }
     ctx.fillStyle = locked ? '#3a4656' : done ? '#2e7d4f' : '#c6531f';
     ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.arc(px, py, 23, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    text(ctx, locked ? '🔒' : done ? '✓' : String(sortie.id), px, py + 8, locked ? 17 : 22, '#ffffff', 'center', 800);
+    ctx.beginPath(); ctx.arc(px, py, 34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    text(ctx, locked ? '🔒' : done ? '✓' : String(sortie.id), px, py + 11, locked ? 24 : 32, '#ffffff', 'center', 800);
     const stars = campaign.stars?.[sortie.id] || 0;
     const [lx, ly, bx, by] = MARKER_LABEL[i];
     const label = `${sortie.id}. ${sortie.name}${stars ? ' ' + '★'.repeat(stars) : ''}`;
-    shadowText(ctx, label, px + lx, py + ly, 17, locked ? '#8fa3b5' : '#ffe6a8');
-    if (done) shadowText(ctx, `best ${campaign.best[sortie.id]}`, px + bx, py + by, 15, '#bfe8e2');
-    else if (locked) shadowText(ctx, 'locked', px + bx, py + by, 15, '#8fa3b5');
+    shadowText(ctx, label, px + lx, py + ly - 14, 21, locked ? '#8fa3b5' : '#ffe6a8');
+
   });
   // Storm-front legend chip in open sea, bottom-left of the chart.
   ctx.fillStyle = 'rgba(12,22,40,0.85)'; ctx.strokeStyle = 'rgba(191,232,255,0.6)'; ctx.lineWidth = 1.6;
@@ -349,17 +369,11 @@ export function drawCampaignMap(ctx, w, h, campaign, selected) {
   text(ctx, `Scrip ${campaign.scrip} · Refits ${campaign.refits.length}/12 · Feats ${campaign.feats.length}/24`,
     hx + hw / 2, hy + 70, 18, '#dffaff', 'center', 800);
   REFITS.forEach((r, i) => {
-    const ry = hy + 100 + i * 29;
+    const ry = hy + 104 + i * 34;
     const owned = campaign.refits.includes(r.id);
-    text(ctx, `${owned ? '✓' : '·'} ${r.name}`, hx + 26, ry, 18, owned ? '#7be495' : PALETTE.ink);
-    text(ctx, owned ? 'FITTED' : `${r.cost}`, hx + hw - 26, ry, 17, owned ? '#7be495' : '#ffd166', 'right', 800);
+    text(ctx, `${owned ? '✓' : '·'} ${r.name}`, hx + 26, ry, 21, owned ? '#7be495' : PALETTE.ink);
+    text(ctx, owned ? 'FITTED' : `${r.cost}`, hx + hw - 26, ry, 20, owned ? '#7be495' : '#ffd166', 'right', 800);
   });
-  const featNames = FEATS.filter(f => campaign.feats.includes(f.id)).slice(-4).map(f => f.name);
-  text(ctx, `FEATS ${campaign.feats.length}/24 — latest`, hx + 26, hy + 100 + 12 * 29 + 22, 18, '#ffd166', 'left', 800);
-  const featLines = featNames.length
-    ? [featNames.slice(0, 2).join(' · '), featNames.slice(2).join(' · ')].filter(Boolean)
-    : ['none yet — fly a sortie'];
-  featLines.forEach((line, i) => text(ctx, line, hx + 26, hy + 100 + 12 * 29 + 48 + i * 24, 16, PALETTE.dim));
   const sel = SORTIES.find(s => s.id === selected) || SORTIES[0];
   const by = hy + hh - 106;
   ctx.fillStyle = 'rgba(255,122,51,0.22)'; ctx.strokeStyle = '#ffb347'; ctx.lineWidth = 2;

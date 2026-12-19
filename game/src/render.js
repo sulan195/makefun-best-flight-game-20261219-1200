@@ -305,9 +305,9 @@ function label(ctx, x, y, text, active) {
 
 // Detailed chase-view seaplane: shaded fuselage, ember livery, floats,
 // spinning prop disc, nav lights, control-surface deflection.
-export function drawPlane(ctx, w, h, a, t) {
-  const cx = w / 2, cy = h * 0.56;
-  const s = Math.min(w, h) / 800;
+export function drawPlane(ctx, w, h, a, t, big = false) {
+  const cx = w / 2, cy = h * (big ? 0.47 : 0.56);
+  const s = Math.min(w, h) / 800 * (big ? 1.5 : 1);
   ctx.save(); ctx.translate(cx, cy); ctx.rotate(a.roll * 0.75); ctx.scale(s, s);
   ctx.fillStyle = 'rgba(0,0,0,0.28)';
   ctx.beginPath(); ctx.ellipse(0, 128, 190, 22, 0, 0, Math.PI * 2); ctx.fill();
