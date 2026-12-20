@@ -89,7 +89,9 @@ export function drawTerrain(ctx, cam, a, t) {
       const shimmer = fbm(q.x / 420 + t * 0.02, q.z / 420, 2, 5);
       ctx.fillStyle = q.hAvg > -6 ? '#177487' : shimmer > 0.58 ? '#145a78' : '#12526e';
     } else {
-      ctx.fillStyle = shade(surfaceColor(q.hAvg, q.slope / STEP, q.x, q.z) || '#3f7a4a', clamp(1.12 - q.slope / 260, 0.62, 1.12));
+      // fbm mottling breaks the flat checker read of the heightfield facets.
+      const mottle = 0.72 + fbm(q.x / 310, q.z / 310, 3, 9) * 0.58;
+      ctx.fillStyle = shade(surfaceColor(q.hAvg, q.slope / STEP, q.x, q.z) || '#3f7a4a', clamp((1.12 - q.slope / 260) * mottle, 0.5, 1.28));
     }
     ctx.fill();
     if (q.hAvg >= 1.5 && q.hAvg < 12) { // foam edge
@@ -420,6 +422,35 @@ export function drawPlane(ctx, w, h, a, t, big = false) {
   ctx.beginPath(); ctx.ellipse(-10 - bank * 9, -84, 8, 20, -0.35, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = '#d9a441'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.ellipse(-bank * 9, -66, 27, 40, -bank * 0.12, 0, Math.PI * 2); ctx.stroke();
+  // Spinning three-blade prop at the nose: translucent blur disc, blade
+  // ghosts at propAngle, brass spinner — the engine is visibly working.
+  ctx.save(); ctx.translate(0, 126);
+  ctx.fillStyle = 'rgba(215,238,250,0.10)';
+  ctx.beginPath(); ctx.ellipse(0, 0, 124, 27, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(240,248,255,0.4)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(0, 0, 124, 27, 0, 0, Math.PI * 2); ctx.stroke();
+  for (let i = 0; i < 3; i++) {
+    const ang = (a.propAngle || 0) + i * 2.094;
+    const bx = Math.cos(ang) * 120, by = Math.sin(ang) * 26;
+    ctx.strokeStyle = 'rgba(24,32,44,0.82)'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(bx, by); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,209,102,0.9)'; ctx.lineWidth = 9;
+    ctx.beginPath(); ctx.moveTo(bx * 0.86, by * 0.86); ctx.lineTo(bx, by); ctx.stroke();
+  }
+  const spin = ctx.createRadialGradient(-3, -3, 1, 0, 0, 13);
+  spin.addColorStop(0, '#ffe6a8'); spin.addColorStop(1, '#b97e26');
+  ctx.fillStyle = spin;
+  ctx.beginPath(); ctx.ellipse(0, 0, 13, 9, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  // Sunset rim light along the fuselage crown + wing leading edges.
+  ctx.strokeStyle = 'rgba(255,180,110,0.75)'; ctx.lineWidth = 3.4;
+  ctx.beginPath(); ctx.moveTo(-30, -96); ctx.quadraticCurveTo(0, -116, 30, -96); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(tipL, -2 - a.roll * 30);
+  ctx.quadraticCurveTo(tipL * 0.45, -34 - flex, -52, -36);
+  ctx.moveTo(52, -36);
+  ctx.quadraticCurveTo(tipR * 0.45, -34 - flex, tipR, -2 + a.roll * 30);
+  ctx.stroke();
   // Struts + floats (seaplane) / gear
   ctx.strokeStyle = '#0a3d4a'; ctx.lineWidth = 7;
   for (const side of [-1, 1]) {

@@ -50,8 +50,12 @@ export function gauge(ctx, x, y, r, label, value, frac, color = '#7bf1ff') {
   ctx.strokeStyle = color; ctx.lineWidth = 3.4;
   ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(ang) * r * 0.8, y + Math.sin(ang) * r * 0.8); ctx.stroke();
   ctx.fillStyle = PALETTE.brass; ctx.beginPath(); ctx.arc(x, y, r * 0.12, 0, Math.PI * 2); ctx.fill();
-  text(ctx, label, x, y + r * 0.52, Math.max(10, r * 0.3), PALETTE.dim, 'center', 800);
-  text(ctx, value, x, y - r * 0.34, Math.max(13, r * 0.44), '#ffffff', 'center', 800);
+  // Backed value/label pills: needle never strikes through the readout.
+  ctx.fillStyle = 'rgba(8,14,26,0.88)';
+  roundRect(ctx, x - r * 0.52, y - r * 0.62, r * 1.04, r * 0.46, r * 0.12); ctx.fill();
+  roundRect(ctx, x - r * 0.42, y + r * 0.3, r * 0.84, r * 0.38, r * 0.12); ctx.fill();
+  text(ctx, label, x, y + r * 0.58, Math.max(10, r * 0.27), PALETTE.dim, 'center', 800);
+  text(ctx, value, x, y - r * 0.28, Math.max(13, r * 0.4), '#ffffff', 'center', 800);
 }
 
 export function drawHud(ctx, w, h, a, run, campaign, view, t) {
@@ -171,8 +175,13 @@ export function drawMinimap(ctx, x, y, w, h, a, run) {
   ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(7, 8); ctx.lineTo(0, 4); ctx.lineTo(-7, 8); ctx.closePath(); ctx.fill();
   ctx.restore();
   ctx.restore();
-  text(ctx, 'RWY 09', rx - 14, ry + 4, 11, '#f4ead2', 'right', 800);
-  text(ctx, terrainHeight(a.x, a.z) > 1.5 ? 'OVER LAND' : 'OVER SEA', x + w - 24, y + h - 16, 14, PALETTE.dim, 'right', 800);
+  // Labels stay inside the chart plate with backing — never clipped by
+  // the panel border or struck through by island shapes.
+  ctx.fillStyle = 'rgba(8,14,26,0.82)';
+  roundRect(ctx, rx - 62, ry - 9, 52, 18, 5); ctx.fill();
+  roundRect(ctx, x + w - 118, y + h - 42, 92, 20, 5); ctx.fill();
+  text(ctx, 'RWY 09', rx - 16, ry + 4, 11, '#f4ead2', 'right', 800);
+  text(ctx, terrainHeight(a.x, a.z) > 1.5 ? 'OVER LAND' : 'OVER SEA', x + w - 34, y + h - 28, 13, PALETTE.dim, 'right', 800);
 }
 
 export function drawTitle(ctx, w, h, campaign, selected, t) {
