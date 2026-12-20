@@ -110,8 +110,8 @@ export function drawHud(ctx, w, h, a, run, campaign, view, t) {
 export function drawGaugeCluster(ctx, x, y, a) {
   panel(ctx, x, y, 430, 180);
   const r = 52, cy = y + 86;
-  gauge(ctx, x + 72, cy, r, 'KT', String(speedKnots(a)), speedKnots(a) / 170);
-  gauge(ctx, x + 196, cy, r, 'ALT FT', String(altitudeFt(a)), altitudeFt(a) / 1400, '#ffd166');
+  gauge(ctx, x + 72, cy, r, 'KT', String(speedKnots(a)), speedKnots(a) / 200);
+  gauge(ctx, x + 196, cy, r, 'ALT FT', String(altitudeFt(a)), altitudeFt(a) / 2600, '#ffd166');
   gauge(ctx, x + 320, cy, r, 'HDG', `${String(headingDeg(a)).padStart(3, '0')}°`, (headingDeg(a) / 360 + 0.5) % 1, '#7be495');
   text(ctx, `V/S ${Math.round(a.vy * 197)} · RPM ${Math.round(600 + a.throttle * 1900)} · ${a.gearDown ? 'GEAR ▼' : 'GEAR ▲'}${a.flaps ? ' · FLAPS' : ''}`, x + 215, y + 164, 17, PALETTE.dim, 'center', 800);
 }
@@ -122,8 +122,8 @@ export function drawCockpitPanel(ctx, w, h, a) {
   ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
   const r = Math.min(64, h * 0.085), cy = y + (h - y) / 2 + 6;
   const gauges = [
-    ['KT', String(speedKnots(a)), speedKnots(a) / 170, '#7bf1ff'],
-    ['ALT', String(altitudeFt(a)), altitudeFt(a) / 1400, '#ffd166'],
+    ['KT', String(speedKnots(a)), speedKnots(a) / 200, '#7bf1ff'],
+    ['ALT', String(altitudeFt(a)), altitudeFt(a) / 2600, '#ffd166'],
     ['HDG', `${String(headingDeg(a)).padStart(3, '0')}°`, (headingDeg(a) / 360 + 0.5) % 1, '#7be495'],
     ['V/S', String(Math.round(a.vy * 197)), clamp(0.5 + a.vy / 40, 0, 1), '#ffb347'],
     ['FUEL', `${Math.round(a.fuel)}%`, a.fuel / 100, a.fuel < 22 ? PALETTE.bad : '#7bf1ff'],

@@ -97,8 +97,8 @@ export function drawTerrain(ctx, cam, a, t) {
       } else {
         const gx = (q.c[1].h + q.c[2].h - q.c[0].h - q.c[3].h) / (2 * STEP);
         const gz = (q.c[2].h + q.c[3].h - q.c[0].h - q.c[1].h) / (2 * STEP);
-        const sun = clamp(0.94 + (gx * 0.5 - gz * 0.32) * (ti ? 1.2 : 0.75), 0.58, 1.26);
-        const grain = 0.78 + fbm((q.x + ti * 53) / 150, (q.z + ti * 31) / 150, 3, 9) * 0.44;
+        const sun = clamp(0.94 + (gx * 0.5 - gz * 0.32), 0.58, 1.26); // same light both tris: no diagonal seam
+        const grain = 0.78 + fbm(q.x / 150, q.z / 150, 3, 9) * 0.44;
         const haze = clamp((q.depth - 1500) / 2200, 0, 0.42);
         ctx.fillStyle = landColor(hT, sun * grain, haze);
       }
@@ -171,6 +171,7 @@ function drawLava(ctx, cam, t) {
       }
       prev = p;
     }
+    ctx.lineCap = 'butt';
   }
   // Smoke plume.
   for (let i = 0; i < 12; i++) {
