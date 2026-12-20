@@ -47,8 +47,9 @@ export function gauge(ctx, x, y, r, label, value, frac, color = '#7bf1ff') {
     ctx.stroke();
   }
   const ang = Math.PI * 0.75 + clamp(frac, 0, 1) * Math.PI * 1.5;
-  ctx.strokeStyle = color; ctx.lineWidth = 3.4;
-  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(ang) * r * 0.8, y + Math.sin(ang) * r * 0.8); ctx.stroke();
+  ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x - Math.cos(ang) * r * 0.22, y - Math.sin(ang) * r * 0.22);
+  ctx.lineTo(x + Math.cos(ang) * r * 0.86, y + Math.sin(ang) * r * 0.86); ctx.stroke(); ctx.lineCap = 'butt';
   ctx.fillStyle = PALETTE.brass; ctx.beginPath(); ctx.arc(x, y, r * 0.12, 0, Math.PI * 2); ctx.fill();
   // Backed value/label pills: needle never strikes through the readout.
   ctx.fillStyle = 'rgba(8,14,26,0.88)';
@@ -109,8 +110,8 @@ export function drawHud(ctx, w, h, a, run, campaign, view, t) {
 export function drawGaugeCluster(ctx, x, y, a) {
   panel(ctx, x, y, 430, 180);
   const r = 52, cy = y + 86;
-  gauge(ctx, x + 72, cy, r, 'KT', String(speedKnots(a)), speedKnots(a) / 220);
-  gauge(ctx, x + 196, cy, r, 'ALT FT', String(altitudeFt(a)), altitudeFt(a) / 4100, '#ffd166');
+  gauge(ctx, x + 72, cy, r, 'KT', String(speedKnots(a)), speedKnots(a) / 170);
+  gauge(ctx, x + 196, cy, r, 'ALT FT', String(altitudeFt(a)), altitudeFt(a) / 1400, '#ffd166');
   gauge(ctx, x + 320, cy, r, 'HDG', `${String(headingDeg(a)).padStart(3, '0')}°`, (headingDeg(a) / 360 + 0.5) % 1, '#7be495');
   text(ctx, `V/S ${Math.round(a.vy * 197)} · RPM ${Math.round(600 + a.throttle * 1900)} · ${a.gearDown ? 'GEAR ▼' : 'GEAR ▲'}${a.flaps ? ' · FLAPS' : ''}`, x + 215, y + 164, 17, PALETTE.dim, 'center', 800);
 }
@@ -121,8 +122,8 @@ export function drawCockpitPanel(ctx, w, h, a) {
   ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
   const r = Math.min(64, h * 0.085), cy = y + (h - y) / 2 + 6;
   const gauges = [
-    ['KT', String(speedKnots(a)), speedKnots(a) / 220, '#7bf1ff'],
-    ['ALT', String(altitudeFt(a)), altitudeFt(a) / 4100, '#ffd166'],
+    ['KT', String(speedKnots(a)), speedKnots(a) / 170, '#7bf1ff'],
+    ['ALT', String(altitudeFt(a)), altitudeFt(a) / 1400, '#ffd166'],
     ['HDG', `${String(headingDeg(a)).padStart(3, '0')}°`, (headingDeg(a) / 360 + 0.5) % 1, '#7be495'],
     ['V/S', String(Math.round(a.vy * 197)), clamp(0.5 + a.vy / 40, 0, 1), '#ffb347'],
     ['FUEL', `${Math.round(a.fuel)}%`, a.fuel / 100, a.fuel < 22 ? PALETTE.bad : '#7bf1ff'],
@@ -233,7 +234,7 @@ export function drawRefits(ctx, w, h, campaign, cursor) {
 // Dense results screen after every sortie: stars, score, time vs par,
 // cargo, fuel bonus, scrip, new feats, and the next actions.
 export function drawResults(ctx, w, h, run, campaign) {
-  ctx.fillStyle = 'rgba(8,12,26,0.52)'; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = 'rgba(8,12,26,0.97)'; ctx.fillRect(0, 0, w, h);
   const k = Math.min(w / 1280, h / 800);
   ctx.save(); ctx.translate(w / 2, h / 2); ctx.scale(k, k); ctx.translate(-640, -400);
   const x = 190, y = 66, pw = 900, ph = 668;
@@ -260,7 +261,7 @@ export function drawResults(ctx, w, h, run, campaign) {
   ctx.strokeStyle = 'rgba(122,90,40,0.5)'; ctx.lineWidth = 1.6;
   roundRect(ctx, x + 24, y + 24, pw - 48, ph - 48, 5); ctx.stroke();
   // Faint route map printed on the paper: dashed legs between isles.
-  ctx.strokeStyle = 'rgba(39,74,124,0.11)'; ctx.lineWidth = 2.4; ctx.setLineDash([7, 8]);
+  ctx.strokeStyle = 'rgba(39,74,124,0.055)'; ctx.lineWidth = 2.4; ctx.setLineDash([7, 8]);
   ctx.beginPath();
   const routePts = [[300, 560], [430, 470], [560, 520], [690, 420], [820, 470], [950, 380]];
   routePts.forEach(([rx, ry], i) => { i ? ctx.quadraticCurveTo(routePts[i - 1][0] + 60, routePts[i - 1][1] - 46, rx, ry) : ctx.moveTo(rx, ry); });
@@ -313,9 +314,9 @@ export function drawResults(ctx, w, h, run, campaign) {
   ctx.strokeStyle = 'rgba(39,58,92,0.55)'; ctx.lineWidth = 3;
   for (let li = 0; li < 4; li++) {
     ctx.beginPath();
-    for (let px = -196; px <= -58; px += 6) {
-      const py = -30 + li * 20 + Math.sin((px + 196) / 13) * 5;
-      px === -196 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+    for (let px = -118; px <= -58; px += 6) {
+      const py = -30 + li * 20 + Math.sin((px + 118) / 13) * 5;
+      px === -118 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
     }
     ctx.stroke();
   }
@@ -393,7 +394,7 @@ const MARKER_LABEL = [
 ];
 const MAP_SHORT = { 'First Light Mail': 'First Light', 'Squall Line Rescue': 'Squall Rescue' };
 export function drawCampaignMap(ctx, w, h, campaign, selected) {
-  ctx.fillStyle = 'rgba(8,12,26,0.6)'; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = 'rgba(8,12,26,0.97)'; ctx.fillRect(0, 0, w, h);
   const k = Math.min(w / 1280, h / 800);
   ctx.save(); ctx.translate(w / 2, h / 2); ctx.scale(k, k); ctx.translate(-640, -400);
   shadowText(ctx, 'EMBER ISLES AIR-MAIL CHART', 640, 56, 44, '#ffd166');
@@ -631,7 +632,7 @@ export function drawPoster(ctx, w, h, a = null, run = null) {
   const scrim = ctx.createLinearGradient(0, h * 0.58, 0, h);
   scrim.addColorStop(0, 'rgba(8,12,26,0)');
   scrim.addColorStop(0.42, 'rgba(8,12,26,0.58)');
-  scrim.addColorStop(1, 'rgba(8,12,26,0.92)');
+  scrim.addColorStop(1, 'rgba(8,12,26,0.97)');
   ctx.fillStyle = scrim; ctx.fillRect(0, h * 0.58, w, h * 0.42);
   // Two-line title lockup, auto-fitted to at most 72% of frame width so no
   // glyph can ever touch or cross a frame edge at any render size:

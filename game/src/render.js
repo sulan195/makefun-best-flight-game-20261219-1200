@@ -55,7 +55,7 @@ function blob(ctx, x, y, w, h) {
   ctx.fill();
 }
 
-const STEP = 150, RANGE = 2700;
+const STEP = 100, RANGE = 2700;
 export function drawTerrain(ctx, cam, a, t) {
   const quads = [];
   const gx = Math.round(a.x / STEP) * STEP, gz = Math.round(a.z / STEP) * STEP;
@@ -82,20 +82,33 @@ export function drawTerrain(ctx, cam, a, t) {
   }
   quads.sort((p, q) => q.depth - p.depth);
   for (const q of quads) {
-    ctx.beginPath();
-    q.c.forEach((v, i) => i ? ctx.lineTo(v.p.x, v.p.y) : ctx.moveTo(v.p.x, v.p.y));
-    ctx.closePath();
-    if (q.hAvg < 1.5) {
-      const shimmer = fbm(q.x / 420 + t * 0.02, q.z / 420, 2, 5);
-      ctx.fillStyle = q.hAvg > -6 ? '#177487' : shimmer > 0.58 ? '#145a78' : '#12526e';
-    } else {
-      // fbm mottling breaks the flat checker read of the heightfield facets.
-      const mottle = 0.72 + fbm(q.x / 310, q.z / 310, 3, 9) * 0.58;
-      ctx.fillStyle = shade(surfaceColor(q.hAvg, q.slope / STEP, q.x, q.z) || '#3f7a4a', clamp((1.12 - q.slope / 260) * mottle, 0.5, 1.28));
-    }
-    ctx.fill();
+    // Each quad is two triangles shaded from a CONTINUOUS height ramp +
+    // directional slope light + fine fbm grain + distance haze, so the
+    // heightfield reads as sculpted land, never a green checkerboard.
+    const tris = [[q.c[0], q.c[1], q.c[2]], [q.c[0], q.c[2], q.c[3]]];
+    tris.forEach((tri, ti) => {
+      ctx.beginPath();
+      tri.forEach((v, i) => i ? ctx.lineTo(v.p.x, v.p.y) : ctx.moveTo(v.p.x, v.p.y));
+      ctx.closePath();
+      const hT = (tri[0].h + tri[1].h + tri[2].h) / 3;
+      if (hT < 1.5) {
+        const shimmer = fbm(q.x / 300 + t * 0.02, q.z / 300, 2, 5);
+        ctx.fillStyle = hT > -6 ? '#1a7d8f' : shimmer > 0.58 ? '#155e7d' : '#124f6e';
+      } else {
+        const gx = (q.c[1].h + q.c[2].h - q.c[0].h - q.c[3].h) / (2 * STEP);
+        const gz = (q.c[2].h + q.c[3].h - q.c[0].h - q.c[1].h) / (2 * STEP);
+        const sun = clamp(0.94 + (gx * 0.5 - gz * 0.32) * (ti ? 1.2 : 0.75), 0.58, 1.26);
+        const grain = 0.78 + fbm((q.x + ti * 53) / 150, (q.z + ti * 31) / 150, 3, 9) * 0.44;
+        const haze = clamp((q.depth - 1500) / 2200, 0, 0.42);
+        ctx.fillStyle = landColor(hT, sun * grain, haze);
+      }
+      ctx.fill();
+    });
     if (q.hAvg >= 1.5 && q.hAvg < 12) { // foam edge
-      ctx.strokeStyle = 'rgba(191,232,226,0.55)'; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.beginPath();
+      q.c.forEach((v, i) => i ? ctx.lineTo(v.p.x, v.p.y) : ctx.moveTo(v.p.x, v.p.y));
+      ctx.closePath();
+      ctx.strokeStyle = 'rgba(191,232,226,0.5)'; ctx.lineWidth = 1.4; ctx.stroke();
     }
   }
   drawLava(ctx, cam, t);
@@ -105,6 +118,20 @@ function shade(hex, k) {
   const n = parseInt(hex.slice(1), 16);
   const r = clamp(((n >> 16) & 255) * k, 0, 255), g = clamp(((n >> 8) & 255) * k, 0, 255), b = clamp((n & 255) * k, 0, 255);
   return `rgb(${r | 0},${g | 0},${b | 0})`;
+}
+// Continuous land ramp: sand -> meadow -> forest -> high pasture -> ash,
+// interpolated per triangle (no discrete bands), lit by slope, hazed far.
+const LAND_RAMP = [[2, 216, 182, 116], [26, 84, 138, 66], [90, 52, 116, 62], [190, 38, 92, 56], [330, 54, 84, 56], [470, 79, 64, 72], [620, 96, 74, 84]];
+function landColor(h, light, haze) {
+  let i = 0;
+  while (i < LAND_RAMP.length - 2 && h > LAND_RAMP[i + 1][0]) i++;
+  const a = LAND_RAMP[i], b = LAND_RAMP[i + 1];
+  const k = clamp((h - a[0]) / Math.max(1, b[0] - a[0]), 0, 1);
+  const ch = j => {
+    const v = (a[j] + (b[j] - a[j]) * k) * light;
+    return clamp(v + (86 - v) * haze, 0, 255) | 0;
+  };
+  return `rgb(${ch(1)},${ch(2)},${ch(3)})`;
 }
 function poly(ctx, cam, pts, fill) {
   const ps = pts.map(p => project(cam, p[0], p[1], p[2]));
@@ -124,17 +151,26 @@ function drawLava(ctx, cam, t) {
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(top.x, top.y, r * 2.4, 0, Math.PI * 2); ctx.fill();
   }
   for (const side of [-1, 1]) {
-    ctx.strokeStyle = `rgba(255,${110 + Math.sin(t * 3 + side) * 30 | 0},36,0.92)`;
-    ctx.lineWidth = 5; ctx.beginPath(); let started = false;
-    for (let i = 0; i <= 10; i++) {
-      const k = i / 10;
-      const x = 900 + side * (120 + k * 780) + Math.sin(k * 9 + side) * 90;
-      const z = -2600 + k * 1050;
+    // Tapered, broken lava river: wide glow at the caldera thinning to a
+    // cooling thread downhill — never a straight laser beam.
+    let prev = null;
+    for (let i = 0; i <= 16; i++) {
+      const k = i / 16;
+      const x = 900 + side * (120 + k * 780) + Math.sin(k * 11 + side * 2) * 130;
+      const z = -2600 + k * 1050 + Math.cos(k * 7 + side) * 60;
       const p = project(cam, x, terrainHeight(x, z) + 6, z);
-      if (!p) continue;
-      started ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); started = true;
+      if (!p) { prev = null; continue; }
+      if (prev) {
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(255,90,30,0.20)';
+        ctx.lineWidth = clamp(p.scale * 46, 3, 15) * (1 - k * 0.7);
+        ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+        ctx.strokeStyle = i % 3 === 2 ? 'rgba(70,38,34,0.85)' : `rgba(255,${120 + Math.sin(t * 3 + side + k * 6) * 34 | 0},40,${0.88 - k * 0.4})`;
+        ctx.lineWidth = clamp(p.scale * 15, 1.2, 5) * (1 - k * 0.72);
+        ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+      }
+      prev = p;
     }
-    if (started) ctx.stroke();
   }
   // Smoke plume.
   for (let i = 0; i < 12; i++) {
@@ -515,11 +551,11 @@ export function drawPlane(ctx, w, h, a, t, big = false) {
 export function drawCockpitFrame(ctx, w, h, a, t) {
   // Windshield pillars, glareshield, nose + prop blur ahead.
   ctx.fillStyle = '#101826';
-  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(w * 0.13, 0); ctx.lineTo(w * 0.2, h * 0.62); ctx.lineTo(0, h * 0.78); ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(w, 0); ctx.lineTo(w * 0.87, 0); ctx.lineTo(w * 0.8, h * 0.62); ctx.lineTo(w, h * 0.78); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(w * 0.085, 0); ctx.lineTo(w * 0.155, h * 0.62); ctx.lineTo(0, h * 0.78); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(w, 0); ctx.lineTo(w * 0.915, 0); ctx.lineTo(w * 0.845, h * 0.62); ctx.lineTo(w, h * 0.78); ctx.closePath(); ctx.fill();
   ctx.fillRect(0, 0, w, h * 0.045);
   ctx.strokeStyle = '#d9a441'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(w * 0.13, 0); ctx.lineTo(w * 0.2, h * 0.62); ctx.moveTo(w * 0.87, 0); ctx.lineTo(w * 0.8, h * 0.62); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(w * 0.085, 0); ctx.lineTo(w * 0.155, h * 0.62); ctx.moveTo(w * 0.915, 0); ctx.lineTo(w * 0.845, h * 0.62); ctx.stroke();
   // Nose + spinning prop disc
   const nx = w / 2, ny = h * 0.66;
   ctx.fillStyle = 'rgba(220,235,245,0.07)';
